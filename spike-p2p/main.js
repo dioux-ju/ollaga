@@ -21,6 +21,9 @@ const PAS_MS = 1000 / 60 // durée d'un pas de simulation
 const MAX_JOUEURS = 4
 const PREFIXE_SALLE = 'ollaga-spike-' // évite les collisions avec d'autres applis PeerJS
 const DELAI_ECHEC_MS = 20000 // au-delà, on considère que la connexion a échoué
+const VERSION = 'v2' // affichée dans le titre, pour vérifier qu'on a bien la dernière page
+// Noms lisibles des types d'adresses que le navigateur propose pour être joint.
+const NOMS_ADRESSES = { host: 'locale', srflx: 'publique', prflx: 'publique', relay: 'relais' }
 const COULEURS = ['#ff5d5d', '#4da3ff', '#5fd97a', '#ffd24d']
 const DEPARTS = [
   [80, 80],
@@ -62,6 +65,9 @@ let codeSalle = ''
 let messageEtat = 'Pas encore connecté.'
 let touchesClavier = 0
 let cibleDoigt = null // { x, y } tant qu'un doigt / la souris est maintenu sur le terrain
+let diagInvite = '' // (invité) où en est la recherche d'un chemin vers l'hôte
+/** (hôte) tentatives de connexion pas encore abouties : connexion → texte de diagnostic. */
+const tentatives = new Map()
 
 const elEtat = document.getElementById('status')
 const elCode = document.getElementById('code')
@@ -174,14 +180,41 @@ async function decrireChemin(conn) {
   return `${relais ? 'VIA UN RELAIS' : 'EN DIRECT'} (${detail})`
 }
 
+/**
+ * Dit où en est une tentative de connexion : l'état de la négociation, et les adresses
+ * que chaque côté a proposées. Sert à comprendre POURQUOI une connexion échoue.
+ *  - « locale »   : adresse sur le réseau de la maison (ne sert qu'entre appareils du même réseau)
+ *  - « publique » : adresse vue depuis internet, trouvée grâce au serveur d'annuaire (STUN)
+ *  - « relais »   : adresse d'un serveur relais (TURN), le plan B quand le direct ne passe pas
+ */
+async function diagnostiquer(conn) {
+  const pc = conn.peerConnection
+  if (!pc) return 'négociation pas encore commencée'
+  const stats = await pc.getStats()
+  const compter = (type) => {
+    const total = {}
+    stats.forEach((r) => {
+      if (r.type !== type) return
+      const adresse = r.address ?? r.ip ?? ''
+      const famille = adresse.includes(':') ? ' IPv6' : /^\d+\./.test(adresse) ? ' IPv4' : ''
+      const cle = `${NOMS_ADRESSES[r.candidateType] ?? r.candidateType}${famille}`
+      total[cle] = (total[cle] ?? 0) + 1
+    })
+    const liste = Object.entries(total).map(([cle, n]) => `${cle} ×${n}`)
+    return liste.length ? liste.join(', ') : 'aucune'
+  }
+  return `état « ${pc.iceConnectionState} » · adresses ici : ${compter('local-candidate')} · adresses en face : ${compter('remote-candidate')}`
+}
+
 /** Branche sur une connexion ouverte : mesure du délai (ping) et suivi du chemin. */
 function suivreLien(numero, conn) {
-  const lien = { conn, ping: null, chemin: 'analyse du chemin…' }
+  const lien = { conn, ping: null, chemin: 'analyse du chemin…', detail: '' }
   liens.set(numero, lien)
   const minuterie = setInterval(async () => {
     if (!conn.open) return
     conn.send({ t: 'ping', ts: performance.now() })
     lien.chemin = await decrireChemin(conn).catch(() => 'chemin inconnu')
+    lien.detail = await diagnostiquer(conn).catch(() => '')
   }, 1000)
   conn.on('close', () => clearInterval(minuterie))
   return lien
@@ -218,7 +251,16 @@ function creerSalle() {
   })
   peer.on('error', (err) => (messageEtat = texteErreur(err)))
   peer.on('connection', (conn) => {
+    // Tant que la liaison n'est pas ouverte, on affiche où en est la négociation.
+    tentatives.set(conn, 'négociation en cours…')
+    const suivi = setInterval(async () => {
+      const texte = await diagnostiquer(conn).catch(() => 'diagnostic indisponible')
+      if (!conn.open && tentatives.has(conn)) tentatives.set(conn, texte)
+    }, 1000)
+    setTimeout(() => clearInterval(suivi), 60000)
     conn.on('open', () => {
+      clearInterval(suivi)
+      tentatives.delete(conn)
       const numero = prochainNumeroLibre()
       if (numero === null) {
         conn.send({ t: 'plein' })
@@ -313,15 +355,31 @@ function rejoindreSalle() {
 
   const peer = new Peer(optionsPeer())
   window.__ollaga = { peer }
-  peer.on('error', (err) => (messageEtat = texteErreur(err)))
+  let erreur = false
+  peer.on('error', (err) => {
+    erreur = true
+    messageEtat = texteErreur(err)
+  })
+  const serveurLent = setTimeout(() => {
+    if (!peer.open && !erreur) messageEtat = 'Serveur de mise en relation injoignable depuis ce réseau.'
+  }, 10000)
   peer.on('open', () => {
+    clearTimeout(serveurLent)
+    messageEtat = "Serveur de mise en relation joint ✓ — recherche d'un chemin vers l'hôte…"
     const conn = peer.connect(PREFIXE_SALLE + codeSalle, { serialization: 'json' })
+    // Tant que la liaison n'est pas ouverte, on affiche où en est la négociation.
+    const suivi = setInterval(async () => {
+      const texte = await diagnostiquer(conn).catch(() => 'diagnostic indisponible')
+      if (!conn.open) diagInvite = texte
+    }, 1000)
     const echec = setTimeout(() => {
-      if (!conn.open) messageEtat = 'ÉCHEC : ces deux réseaux ne parviennent pas à se joindre.'
+      if (!conn.open && !erreur) messageEtat = 'ÉCHEC : ces deux réseaux ne parviennent pas à se joindre.'
     }, DELAI_ECHEC_MS)
 
     conn.on('open', () => {
       clearTimeout(echec)
+      clearInterval(suivi)
+      diagInvite = ''
       messageEtat = ''
       const lien = suivreLien(0, conn)
       let dernieresTouches = -1
@@ -373,13 +431,19 @@ function majEtat() {
   const lignes = []
   if (role === 'hote' && joueurs.size) {
     lignes.push(`Salle <strong>${codeSalle}</strong> — ${joueurs.size} joueur(s). Tu es le rouge (hôte).`)
-    for (const [numero, lien] of liens) lignes.push(`Joueur ${numero + 1} : ${texteLien(lien)}`)
+    for (const [numero, lien] of liens) {
+      lignes.push(`Joueur ${numero + 1} : ${texteLien(lien)}`)
+      if (lien.detail) lignes.push(`↳ ${lien.detail}`)
+    }
+    for (const texte of tentatives.values()) lignes.push(`Tentative d'un invité : ${texte}`)
     if (document.hidden) lignes.push("⚠ Onglet de l'hôte masqué : la partie tourne au ralenti.")
   } else if (role === 'invite' && liens.has(0)) {
     lignes.push(`Connecté à la salle <strong>${codeSalle}</strong> — tu es le joueur ${monNumero + 1}.`)
     lignes.push(`Lien avec l'hôte : ${texteLien(liens.get(0))}`)
+    if (liens.get(0).detail) lignes.push(`↳ ${liens.get(0).detail}`)
   }
   if (messageEtat) lignes.push(messageEtat)
+  if (diagInvite) lignes.push(`Diagnostic : ${diagInvite}`)
   const html = lignes.join('\n')
   if (elEtat.innerHTML !== html) elEtat.innerHTML = html
 }
@@ -412,5 +476,6 @@ elRejoindre.addEventListener('click', rejoindreSalle)
 elCode.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') rejoindreSalle()
 })
+document.querySelector('h1').textContent += ` (${VERSION})`
 setInterval(majEtat, 250)
 requestAnimationFrame(dessiner)
