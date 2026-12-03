@@ -1,0 +1,49 @@
+/* Habillage de base, commun à toute l'application.
+   Volontairement minimal : l'allure définitive se décidera plus tard. */
+
+:root {
+  /* Les couleurs sont nommées une fois ici et réutilisées partout. */
+  --fond: #16141c;
+  --texte: #ece8f1;
+  --texte-discret: #8f889c;
+  --accent: #e2533a;
+
+  /* Indique au navigateur que le site est sombre (barres de défilement, champs…). */
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* La page occupe toute la hauteur de la fenêtre : le jeu en aura besoin. */
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
+
+/* Le contenu en colonne : la page au-dessus, le pied de page en bas. */
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: var(--accent);
+}
