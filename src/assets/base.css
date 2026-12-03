@@ -4,9 +4,12 @@
 :root {
   /* Les couleurs sont nommées une fois ici et réutilisées partout. */
   --fond: #16141c;
+  --fond-carte: #201d29;
+  --bordure: #35303f;
   --texte: #ece8f1;
   --texte-discret: #8f889c;
   --accent: #e2533a;
+  --texte-sur-accent: #ffffff;
 
   /* Indique au navigateur que le site est sombre (barres de défilement, champs…). */
   color-scheme: dark;
