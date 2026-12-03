@@ -311,7 +311,7 @@ Expected : il n'apparaît pas dans le morceau d'entrée (`index-*.js`) et appara
 - Delete: `.nojekyll`
 
 **Interfaces:**
-- Produces: le site à `https://julienvanneste.github.io/ollaga/`, reconstruit à chaque envoi sur `main`.
+- Produces: le site à `https://dioux-ju.github.io/ollaga/`, reconstruit à chaque envoi sur `main`.
 
 - [ ] **Step 1 : Écrire `.github/workflows/deploy.yml`**
 
@@ -397,7 +397,7 @@ L'auteur ouvre, sur GitHub, Settings → Pages → « Build and deployment » �
 - [ ] **Step 7 : Envoyer sur GitHub (avec l'accord explicite de l'auteur) et vérifier**
 
 Run : `git push`
-Expected : l'exécution « Mise en ligne » de l'onglet Actions du dépôt se termine en vert ; `https://julienvanneste.github.io/ollaga/` affiche l'accueil avec « Ollaga v0.1.0 » ; `#/bombes` affiche le cube ; `https://julienvanneste.github.io/ollaga/spike-p2p/` répond toujours.
+Expected : l'exécution « Mise en ligne » de l'onglet Actions du dépôt se termine en vert ; `https://dioux-ju.github.io/ollaga/` affiche l'accueil avec « Ollaga v0.1.0 » ; `#/bombes` affiche le cube ; `https://dioux-ju.github.io/ollaga/spike-p2p/` répond toujours.
 
 - [ ] **Step 8 : Essai par l'auteur, mise à jour de la page d'explication privée, bilan de l'étape**
 
