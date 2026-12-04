@@ -3,68 +3,68 @@
 // Tant qu'il n'est pas là, ou s'il ne peut pas l'être, elle affiche un message à la place.
 import { shallowRef, watch } from 'vue'
 
-import { ADRESSE_ACCUEIL } from '@/common/address'
-import MessageEcran from '@/common/components/ScreenMessage.vue'
-import { chargerJeu, type ResultatChargement } from '@/games/loading'
+import { HOME_ADDRESS } from '@/common/address'
+import ScreenMessage from '@/common/components/ScreenMessage.vue'
+import { loadGame, type LoadResult } from '@/games/loading'
 
 const props = defineProps<{
   /** Identifiant du jeu demandé par l'adresse. Rien ne garantit qu'un tel jeu existe. */
-  jeu: string
+  game: string
 }>()
 
 /** Ce que la vue affiche : l'attente, ou l'une des trois issues du chargement. */
-type Affichage = { etat: 'chargement' } | ResultatChargement
+type Display = { status: 'loading' } | LoadResult
 
 // shallowRef et non ref : cette valeur contient un composant Vue, et Vue ne doit pas
 // rendre un composant réactif « en profondeur » (inutile, coûteux, et signalé par un avertissement).
-const affichage = shallowRef<Affichage>({ etat: 'chargement' })
+const display = shallowRef<Display>({ status: 'loading' })
 
 /** Numéro de la demande la plus récente, pour reconnaître une réponse arrivée trop tard. */
-let derniereDemande = 0
+let lastRequest = 0
 
 watch(
-  () => props.jeu,
-  async (jeu) => {
-    const demande = ++derniereDemande
-    affichage.value = { etat: 'chargement' }
+  () => props.game,
+  async (game) => {
+    const request = ++lastRequest
+    display.value = { status: 'loading' }
 
-    const resultat = await chargerJeu(jeu)
+    const result = await loadGame(game)
 
     // Si l'adresse a encore changé pendant le téléchargement, cette réponse est périmée :
     // une demande plus récente est en cours, c'est elle qui décidera de l'affichage.
-    if (demande === derniereDemande) affichage.value = resultat
+    if (request === lastRequest) display.value = result
   },
   { immediate: true },
 )
 
 /** Ramène à l'accueil en changeant le fragment de l'URL. */
-function retournerAccueil(): void {
-  window.location.hash = ADRESSE_ACCUEIL
+function goHome(): void {
+  window.location.hash = HOME_ADDRESS
 }
 
 /** Recharge la page, pour récupérer la dernière version du site. */
-function rechargerPage(): void {
+function reloadPage(): void {
   window.location.reload()
 }
 </script>
 
 <template>
-  <component :is="affichage.composant" v-if="affichage.etat === 'pret'" />
+  <component :is="display.component" v-if="display.status === 'ready'" />
 
-  <MessageEcran v-else-if="affichage.etat === 'chargement'" titre="Chargement du jeu…" />
+  <ScreenMessage v-else-if="display.status === 'loading'" title="Chargement du jeu…" />
 
-  <MessageEcran
-    v-else-if="affichage.etat === 'introuvable'"
-    titre="Ce jeu n'existe pas."
-    libelle-action="Retour à l'accueil"
-    @action="retournerAccueil"
+  <ScreenMessage
+    v-else-if="display.status === 'notFound'"
+    title="Ce jeu n'existe pas."
+    action-label="Retour à l'accueil"
+    @action="goHome"
   />
 
-  <MessageEcran
+  <ScreenMessage
     v-else
-    titre="Le jeu n'a pas pu être chargé."
-    texte="Une nouvelle version vient peut-être d'être mise en ligne."
-    libelle-action="Recharger la page"
-    @action="rechargerPage"
+    title="Le jeu n'a pas pu être chargé."
+    text="Une nouvelle version vient peut-être d'être mise en ligne."
+    action-label="Recharger la page"
+    @action="reloadPage"
   />
 </template>

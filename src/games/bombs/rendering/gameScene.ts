@@ -37,7 +37,7 @@ import { VERTICAL_FOV, WALL_HEIGHT, frameArena } from './framing'
  */
 const MAX_PIXEL_RATIO = 2
 
-/** Couleur du fond de la scène : la même que le fond du site (--fond dans base.css). */
+/** Couleur du fond de la scène : la même que le fond du site (--background dans base.css). */
 const BACKGROUND_COLOR = 0x16141c
 
 /** Les deux teintes du sol, posées en damier pour qu'on distingue les cases. */

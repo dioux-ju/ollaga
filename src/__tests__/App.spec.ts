@@ -5,7 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import App from '../App.vue'
 
 /** Change le fragment comme le ferait un clic sur un lien, puis attend que la page ait réagi. */
-async function allerA(fragment: string): Promise<void> {
+async function goTo(fragment: string): Promise<void> {
   window.location.hash = fragment
   window.dispatchEvent(new HashChangeEvent('hashchange'))
   await flushPromises()
@@ -13,7 +13,7 @@ async function allerA(fragment: string): Promise<void> {
 
 afterEach(async () => {
   // L'adresse est partagée par toute l'application : on la remet à l'accueil entre deux tests.
-  await allerA('#/')
+  await goTo('#/')
 })
 
 describe('App', () => {
@@ -35,13 +35,13 @@ describe('App', () => {
 
   it("dit qu'un jeu n'existe pas quand l'adresse en demande un inconnu", async () => {
     const page = mount(App)
-    await allerA('#/nimporte')
+    await goTo('#/nimporte')
     expect(page.text()).toContain("Ce jeu n'existe pas.")
   })
 
   it("garde le pied de page quand on quitte l'accueil", async () => {
     const page = mount(App)
-    await allerA('#/nimporte')
+    await goTo('#/nimporte')
     expect(page.get('footer').text()).toMatch(/^Ollaga v/)
   })
 })

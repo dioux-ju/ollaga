@@ -3,11 +3,11 @@
 // Sert aux états d'attente et d'erreur (chargement, jeu introuvable, 3D indisponible…).
 defineProps<{
   /** Le message principal. */
-  titre: string
+  title: string
   /** Une précision affichée sous le titre (facultative). */
-  texte?: string
+  text?: string
   /** Libellé du bouton. Sans libellé, il n'y a pas de bouton. */
-  libelleAction?: string
+  actionLabel?: string
 }>()
 
 defineEmits<{
@@ -18,10 +18,10 @@ defineEmits<{
 
 <template>
   <section class="message">
-    <h1 class="message__titre">{{ titre }}</h1>
-    <p v-if="texte" class="message__texte">{{ texte }}</p>
-    <button v-if="libelleAction" class="message__bouton" type="button" @click="$emit('action')">
-      {{ libelleAction }}
+    <h1 class="message__title">{{ title }}</h1>
+    <p v-if="text" class="message__text">{{ text }}</p>
+    <button v-if="actionLabel" class="message__button" type="button" @click="$emit('action')">
+      {{ actionLabel }}
     </button>
   </section>
 </template>
@@ -37,29 +37,29 @@ defineEmits<{
   text-align: center;
 }
 
-.message__titre {
+.message__title {
   margin: 0;
   font-size: 1.5rem;
 }
 
-.message__texte {
+.message__text {
   margin: 0;
-  color: var(--texte-discret);
+  color: var(--text-muted);
 }
 
-.message__bouton {
+.message__button {
   padding: 0.5rem 1.25rem;
   border: 0;
   border-radius: 0.5rem;
   background: var(--accent);
-  color: var(--texte-sur-accent);
+  color: var(--text-on-accent);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
-.message__bouton:hover,
-.message__bouton:focus-visible {
+.message__button:hover,
+.message__button:focus-visible {
   filter: brightness(1.1);
 }
 </style>

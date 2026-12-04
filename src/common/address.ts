@@ -8,16 +8,16 @@
 // La version réactive, branchée sur le navigateur, est dans composables/useAddress.ts.
 
 /** Ce que l'adresse demande d'afficher. */
-export type Adresse =
-  | { page: 'accueil' }
+export type Address =
+  | { page: 'home' }
   | {
-      page: 'jeu'
+      page: 'game'
       /** Identifiant du jeu demandé, en minuscules. Rien ne garantit qu'un tel jeu existe. */
-      jeu: string
+      game: string
     }
 
 /** Fragment qui mène à l'accueil. */
-export const ADRESSE_ACCUEIL = '#/'
+export const HOME_ADDRESS = '#/'
 
 /**
  * Traduit le fragment de l'URL en page à afficher.
@@ -31,19 +31,19 @@ export const ADRESSE_ACCUEIL = '#/'
  *
  * @param fragment La valeur de `location.hash`, « # » compris (ou une chaîne vide).
  */
-export function lireAdresse(fragment: string): Adresse {
+export function readAddress(fragment: string): Address {
   // On retire le « # » et les « / » qui le suivent, puis on garde ce qui précède le « / » suivant.
-  const chemin = fragment.replace(/^#\/*/, '')
-  const jeu = (chemin.split('/')[0] ?? '').toLowerCase()
+  const path = fragment.replace(/^#\/*/, '')
+  const game = (path.split('/')[0] ?? '').toLowerCase()
 
-  return jeu === '' ? { page: 'accueil' } : { page: 'jeu', jeu }
+  return game === '' ? { page: 'home' } : { page: 'game', game }
 }
 
 /**
- * Construit le fragment qui mène à un jeu : l'inverse de `lireAdresse`.
+ * Construit le fragment qui mène à un jeu : l'inverse de `readAddress`.
  *
- * @param jeu Identifiant du jeu, tel qu'il figure dans le registre.
+ * @param game Identifiant du jeu, tel qu'il figure dans le registre.
  */
-export function adresseDuJeu(jeu: string): string {
-  return `#/${jeu}`
+export function gameAddress(game: string): string {
+  return `#/${game}`
 }

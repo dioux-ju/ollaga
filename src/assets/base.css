@@ -3,13 +3,13 @@
 
 :root {
   /* Les couleurs sont nommées une fois ici et réutilisées partout. */
-  --fond: #16141c;
-  --fond-carte: #201d29;
-  --bordure: #35303f;
-  --texte: #ece8f1;
-  --texte-discret: #8f889c;
+  --background: #16141c;
+  --background-card: #201d29;
+  --border: #35303f;
+  --text: #ece8f1;
+  --text-muted: #8f889c;
   --accent: #e2533a;
-  --texte-sur-accent: #ffffff;
+  --text-on-accent: #ffffff;
 
   /* Indique au navigateur que le site est sombre (barres de défilement, champs…). */
   color-scheme: dark;
@@ -30,8 +30,8 @@ body,
 
 body {
   margin: 0;
-  background: var(--fond);
-  color: var(--texte);
+  background: var(--background);
+  color: var(--text);
   font-family:
     system-ui,
     -apple-system,

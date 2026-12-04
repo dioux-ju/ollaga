@@ -4,30 +4,30 @@
 // et toute l'application partage la même. C'est suffisant ici, pas besoin de magasin d'état.
 import { readonly, ref, type Ref } from 'vue'
 
-import { lireAdresse, type Adresse } from '../address'
+import { readAddress, type Address } from '../address'
 
 /** L'adresse courante, lue une première fois au chargement de ce fichier. */
-const adresse = ref<Adresse>(lireAdresse(window.location.hash))
+const address = ref<Address>(readAddress(window.location.hash))
 
 /** Vrai dès que l'écouteur du navigateur est en place. */
-let ecouteEnPlace = false
+let listening = false
 
 /**
  * Donne l'adresse courante de la page ; elle se met à jour quand le fragment de l'URL change
  * (clic sur un lien `#/…`, boutons précédent et suivant du navigateur, saisie à la main).
  *
- * @returns `adresse`, en lecture seule : pour changer de page, on change le fragment
+ * @returns `address`, en lecture seule : pour changer de page, on change le fragment
  * (un lien, ou `location.hash`), on ne modifie jamais cette valeur directement.
  */
-export function useAdresse(): { adresse: Readonly<Ref<Adresse>> } {
-  if (!ecouteEnPlace) {
+export function useAddress(): { address: Readonly<Ref<Address>> } {
+  if (!listening) {
     // Un seul écouteur pour toute l'application. Il n'est jamais retiré : il doit vivre
     // aussi longtemps que la page elle-même, il n'y a donc rien à nettoyer.
     window.addEventListener('hashchange', () => {
-      adresse.value = lireAdresse(window.location.hash)
+      address.value = readAddress(window.location.hash)
     })
-    ecouteEnPlace = true
+    listening = true
   }
 
-  return { adresse: readonly(adresse) }
+  return { address: readonly(address) }
 }

@@ -1,22 +1,22 @@
 <script setup lang="ts">
 // Racine de l'application : affiche la vue que l'adresse demande, et le pied de page.
 // Il n'y a pas de routeur : deux vues suffisent, choisies d'après le fragment de l'URL.
-import { useAdresse } from '@/common/composables/useAddress'
-import VueAccueil from '@/common/views/HomeView.vue'
-import VueJeu from '@/common/views/GameView.vue'
+import { useAddress } from '@/common/composables/useAddress'
+import HomeView from '@/common/views/HomeView.vue'
+import GameView from '@/common/views/GameView.vue'
 
-const { adresse } = useAdresse()
+const { address } = useAddress()
 
 /** Numéro de version affiché en pied de page (injecté par Vite, voir vite.config.ts). */
-const version = __VERSION_APP__
+const version = __APP_VERSION__
 </script>
 
 <template>
   <main class="page">
-    <VueAccueil v-if="adresse.page === 'accueil'" />
-    <VueJeu v-else :jeu="adresse.jeu" />
+    <HomeView v-if="address.page === 'home'" />
+    <GameView v-else :game="address.game" />
   </main>
-  <footer class="pied">Ollaga v{{ version }}</footer>
+  <footer class="footer">Ollaga v{{ version }}</footer>
 </template>
 
 <style scoped>
@@ -29,10 +29,10 @@ const version = __VERSION_APP__
 }
 
 /* Pied de page discret : il sert surtout à vérifier quelle version est en ligne. */
-.pied {
+.footer {
   padding: 0.75rem;
   text-align: center;
   font-size: 0.8rem;
-  color: var(--texte-discret);
+  color: var(--text-muted);
 }
 </style>

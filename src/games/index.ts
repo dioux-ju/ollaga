@@ -7,11 +7,11 @@
 import type { Component } from 'vue'
 
 /** Ce que l'application a besoin de savoir d'un jeu pour le proposer et le lancer. */
-export interface DescriptionJeu {
+export interface GameDescription {
   /** Identifiant utilisé dans l'adresse (`#/bombes`) : minuscules, chiffres et tirets seulement. */
   id: string
   /** Nom affiché sur l'accueil. */
-  nom: string
+  name: string
   /** Une phrase ou deux pour donner envie, affichées sur l'accueil. */
   description: string
   /**
@@ -20,15 +20,15 @@ export interface DescriptionJeu {
    * Doit être écrit avec `import()` : c'est cette forme qui dit à Vite de ranger le jeu
    * dans un fichier à part (un « morceau »), que la page d'accueil ne télécharge pas.
    */
-  charger: () => Promise<{ default: Component }>
+  load: () => Promise<{ default: Component }>
 }
 
 /** Tous les jeux, dans l'ordre où l'accueil les présente. */
-export const JEUX: readonly DescriptionJeu[] = [
+export const GAMES: readonly GameDescription[] = [
   {
     id: 'bombes',
-    nom: 'Bombes', // nom de travail
+    name: 'Bombes', // nom de travail
     description: 'Pose des bombes, casse les blocs, sois le dernier debout. De 1 à 4 joueurs.',
-    charger: () => import('./bombs/views/BombsView.vue'),
+    load: () => import('./bombs/views/BombsView.vue'),
   },
 ]

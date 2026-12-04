@@ -3,56 +3,56 @@
 // Il ne sait rien du registre ni des adresses : tout lui arrive par ses props.
 defineProps<{
   /** Nom du jeu. */
-  nom: string
+  name: string
   /** Courte description affichée sous le nom. */
   description: string
   /** Adresse où mène le bouton « Jouer » (un fragment, par exemple `#/bombes`). */
-  lien: string
+  link: string
 }>()
 </script>
 
 <template>
-  <article class="carte">
-    <h2 class="carte__nom">{{ nom }}</h2>
-    <p class="carte__description">{{ description }}</p>
-    <a class="carte__lien" :href="lien">Jouer</a>
+  <article class="card">
+    <h2 class="card__name">{{ name }}</h2>
+    <p class="card__description">{{ description }}</p>
+    <a class="card__link" :href="link">Jouer</a>
   </article>
 </template>
 
 <style scoped>
-.carte {
+.card {
   display: grid;
   gap: 0.75rem;
   padding: 1.25rem;
-  border: 1px solid var(--bordure);
+  border: 1px solid var(--border);
   border-radius: 0.75rem;
-  background: var(--fond-carte);
+  background: var(--background-card);
 }
 
-.carte__nom {
+.card__name {
   margin: 0;
   font-size: 1.25rem;
 }
 
-.carte__description {
+.card__description {
   margin: 0;
-  color: var(--texte-discret);
+  color: var(--text-muted);
 }
 
 /* Un lien, pour que le clic droit et « ouvrir dans un nouvel onglet » fonctionnent,
    mais habillé comme un bouton. */
-.carte__lien {
+.card__link {
   justify-self: start;
   padding: 0.5rem 1.25rem;
   border-radius: 0.5rem;
   background: var(--accent);
-  color: var(--texte-sur-accent);
+  color: var(--text-on-accent);
   font-weight: 600;
   text-decoration: none;
 }
 
-.carte__lien:hover,
-.carte__lien:focus-visible {
+.card__link:hover,
+.card__link:focus-visible {
   filter: brightness(1.1);
 }
 </style>

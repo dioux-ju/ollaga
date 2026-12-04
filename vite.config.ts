@@ -9,7 +9,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 // Le numéro de version est lu dans package.json : une seule source de vérité.
 // Il est affiché en pied de page, ce qui permet de voir d'un coup d'œil si une
 // mise en ligne est bien arrivée jusqu'au navigateur.
-const paquet = JSON.parse(
+const pkg = JSON.parse(
   readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8'),
 ) as { version: string }
 
@@ -21,7 +21,7 @@ export default defineConfig({
   plugins: [vue(), vueDevTools()],
   // Mot remplacé par sa valeur au moment de la construction (déclaré dans env.d.ts).
   define: {
-    __VERSION_APP__: JSON.stringify(paquet.version),
+    __APP_VERSION__: JSON.stringify(pkg.version),
   },
   resolve: {
     alias: {
