@@ -29,5 +29,45 @@ export default defineConfigWithVueTs(
 
   ...pluginOxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
 
+  // La simulation doit donner le même résultat partout (page, test, hôte, invité) : elle n'a
+  // droit ni à Vue, ni à Three.js, ni à la page, ni à l'horloge, ni au hasard du navigateur.
+  {
+    name: 'ollaga/simulation-pure',
+    files: ['src/jeux/*/simulation/**/*.ts'],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['vue', 'three', 'three/*'],
+              message: 'La simulation reste du TypeScript pur.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'navigator',
+        'performance',
+        'Date',
+        'setTimeout',
+        'setInterval',
+        'requestAnimationFrame',
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Le hasard passera par une graine (étape 3).',
+        },
+      ],
+    },
+  },
+
   skipFormatting,
 )
