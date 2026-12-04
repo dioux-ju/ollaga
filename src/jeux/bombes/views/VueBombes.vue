@@ -1,16 +1,16 @@
 <script setup lang="ts">
-// Vue du jeu de bombes. Pour l'instant, elle n'affiche qu'une scène de démonstration
-// (un cube qui tourne) : de quoi vérifier que la 3D fonctionne avant de construire le jeu.
+// Vue du jeu de bombes : une toile, sur laquelle le jeu dessine, et un lien de retour.
+// Tout le jeu est démarré et arrêté par le composable useJeuBombes.
 import { useTemplateRef } from 'vue'
 
 import { ADRESSE_ACCUEIL } from '@/common/adresse'
 import MessageEcran from '@/common/components/MessageEcran.vue'
-import { useSceneDemo } from '@/jeux/bombes/composables/useSceneDemo'
+import { useJeuBombes } from '@/jeux/bombes/composables/useJeuBombes'
 
 /** La toile : la balise canvas sur laquelle Three.js dessine. */
 const toile = useTemplateRef<HTMLCanvasElement>('toile')
 
-const { erreur } = useSceneDemo(toile)
+const { erreur } = useJeuBombes(toile)
 </script>
 
 <template>
@@ -34,7 +34,7 @@ const { erreur } = useSceneDemo(toile)
 }
 
 /* La toile remplit exactement la zone du jeu. Sa taille à l'écran est décidée ici, en CSS ;
-   le nombre de pixels réellement dessinés est réglé par la scène (voir sceneDemo.ts). */
+   le nombre de pixels réellement dessinés est réglé par la scène (voir sceneJeu.ts). */
 .bombes__toile {
   position: absolute;
   inset: 0;

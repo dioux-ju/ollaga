@@ -1,17 +1,17 @@
 // Tests de la vue du jeu de bombes.
-// L'environnement de test n'a pas de carte graphique : ce qu'on voit à l'écran (le cube, ses
-// proportions) se vérifie dans un vrai navigateur. Ici, on vérifie ce qui se décide sans image.
+// L'environnement de test n'a pas de carte graphique : ce qu'on voit à l'écran (le terrain, son
+// cadrage) se vérifie dans un vrai navigateur. Ici, on vérifie ce qui se décide sans image.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-import { creerSceneDemo, type SceneDemo } from '@/jeux/bombes/rendu/sceneDemo'
+import { demarrerJeuLocal, type JeuLocal } from '@/jeux/bombes/jeuLocal'
 import VueBombes from '../views/VueBombes.vue'
 
-// « spy: true » : le fichier de la scène garde son vrai code, mais les tests peuvent observer
+// « spy: true » : le fichier du jeu garde son vrai code, mais les tests peuvent observer
 // ses appels, ou remplacer une réponse le temps d'un test.
-vi.mock('@/jeux/bombes/rendu/sceneDemo', { spy: true })
+vi.mock('@/jeux/bombes/jeuLocal', { spy: true })
 
 afterEach(() => {
   // Chaque test repart d'un navigateur et d'une console intacts.
@@ -20,22 +20,22 @@ afterEach(() => {
 
 describe('VueBombes', () => {
   describe('quand la 3D démarre', () => {
-    /** Remplace la scène par une doublure qui note seulement qu'on l'arrête, et rend cette note. */
-    function doublerLaScene() {
-      const arreter = vi.fn<SceneDemo['arreter']>()
-      vi.mocked(creerSceneDemo).mockReturnValueOnce({ arreter })
+    /** Remplace le jeu par une doublure qui note seulement qu'on l'arrête, et rend cette note. */
+    function doublerLeJeu() {
+      const arreter = vi.fn<JeuLocal['arreter']>()
+      vi.mocked(demarrerJeuLocal).mockReturnValueOnce({ arreter })
       return arreter
     }
 
-    it('démarre la scène sur la toile de la vue', () => {
-      doublerLaScene()
+    it('démarre le jeu sur la toile de la vue', () => {
+      doublerLeJeu()
       const vue = mount(VueBombes)
 
-      expect(creerSceneDemo).toHaveBeenCalledWith(vue.get('canvas').element)
+      expect(demarrerJeuLocal).toHaveBeenCalledWith(vue.get('canvas').element)
     })
 
-    it('arrête la scène quand on quitte le jeu', () => {
-      const arreter = doublerLaScene()
+    it('arrête le jeu quand on quitte la vue', () => {
+      const arreter = doublerLeJeu()
       const vue = mount(VueBombes)
       expect(arreter).not.toHaveBeenCalled()
 
