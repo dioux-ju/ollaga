@@ -12,6 +12,6 @@ interface Window {
     /** Nombre de scènes 3D actuellement en vie. Doit valoir 0 hors d'un jeu. */
     scenesActives: number
     /** Le jeu de bombes en cours : lire son état, le figer, l'avancer pas à pas. */
-    jeu?: import('@/jeux/bombes/jeuLocal').CrochetJeu
+    jeu?: import('@/games/bombs/localGame').CrochetJeu
   }
 }

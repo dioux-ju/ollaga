@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Racine de l'application : affiche la vue que l'adresse demande, et le pied de page.
 // Il n'y a pas de routeur : deux vues suffisent, choisies d'après le fragment de l'URL.
-import { useAdresse } from '@/common/composables/useAdresse'
-import VueAccueil from '@/common/views/VueAccueil.vue'
-import VueJeu from '@/common/views/VueJeu.vue'
+import { useAdresse } from '@/common/composables/useAddress'
+import VueAccueil from '@/common/views/HomeView.vue'
+import VueJeu from '@/common/views/GameView.vue'
 
 const { adresse } = useAdresse()
 

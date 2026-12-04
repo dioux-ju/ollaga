@@ -33,7 +33,7 @@ export default defineConfigWithVueTs(
   // droit ni à Vue, ni à Three.js, ni à la page, ni à l'horloge, ni au hasard du navigateur.
   {
     name: 'ollaga/simulation-pure',
-    files: ['src/jeux/*/simulation/**/*.ts'],
+    files: ['src/games/*/simulation/**/*.ts'],
     ignores: ['**/__tests__/**'],
     rules: {
       'no-restricted-imports': [
