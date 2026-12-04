@@ -9,16 +9,16 @@
 import { MathUtils, type PerspectiveCamera } from 'three'
 
 /** Ouverture de la caméra de bas en haut, en degrés. Petite : peu de déformation sur les bords. */
-export const CHAMP_VERTICAL = 40
+export const VERTICAL_FOV = 40
 
 /** Écart entre l'axe de la caméra et la verticale, en degrés. 0 : une vue exactement de dessus. */
-export const INCLINAISON = 25
+export const TILT = 25
 
 /** Part de l'image que le terrain peut occuper. Le reste est la marge autour. */
-export const MARGE_CADRAGE = 0.92
+export const FRAMING_MARGIN = 0.92
 
 /** Hauteur du mur d'enceinte, en cases : le plus haut des obstacles à faire tenir dans l'image. */
-export const HAUTEUR_MUR = 1
+export const WALL_HEIGHT = 1
 
 /**
  * Place la caméra pour que le terrain, mur d'enceinte compris, tienne en entier dans l'image.
@@ -29,55 +29,55 @@ export const HAUTEUR_MUR = 1
  * ces reculs : tous les autres coins sont alors à l'intérieur.
  *
  * @param camera la caméra à placer ; son ouverture (`fov`) est lue, pas modifiée
- * @param largeur nombre de cases jouables en largeur
- * @param hauteur nombre de cases jouables en hauteur
- * @param rapport proportions de l'image : sa largeur divisée par sa hauteur
+ * @param width nombre de cases jouables en largeur
+ * @param height nombre de cases jouables en hauteur
+ * @param aspect proportions de l'image : sa largeur divisée par sa hauteur
  */
-export function cadrerTerrain(
+export function frameArena(
   camera: PerspectiveCamera,
-  largeur: number,
-  hauteur: number,
-  rapport: number,
+  width: number,
+  height: number,
+  aspect: number,
 ): void {
-  const inclinaison = MathUtils.degToRad(INCLINAISON)
-  const sinus = Math.sin(inclinaison)
-  const cosinus = Math.cos(inclinaison)
+  const tilt = MathUtils.degToRad(TILT)
+  const sin = Math.sin(tilt)
+  const cos = Math.cos(tilt)
 
   // À une distance d devant elle, la caméra voit jusqu'à d × demiHauteur au-dessus de son axe,
   // et d × demiLargeur sur le côté. La marge réduit un peu cette zone.
-  const demiHauteur = Math.tan(MathUtils.degToRad(camera.fov) / 2) * MARGE_CADRAGE
-  const demiLargeur = demiHauteur * rapport
+  const halfHeight = Math.tan(MathUtils.degToRad(camera.fov) / 2) * FRAMING_MARGIN
+  const halfWidth = halfHeight * aspect
 
   // Le point visé : le centre du sol.
-  const centreX = (largeur - 1) / 2
-  const centreZ = (hauteur - 1) / 2
+  const centerX = (width - 1) / 2
+  const centerZ = (height - 1) / 2
 
   let distance = 0
   // La boîte à cadrer déborde d'une case et demie : la demi-case du bord, plus le mur.
-  for (const x of [-1.5, largeur + 0.5]) {
-    for (const y of [0, HAUTEUR_MUR]) {
-      for (const z of [-1.5, hauteur + 0.5]) {
+  for (const x of [-1.5, width + 0.5]) {
+    for (const y of [0, WALL_HEIGHT]) {
+      for (const z of [-1.5, height + 0.5]) {
         // Le coin, mesuré depuis le point visé…
-        const dx = x - centreX
-        const dz = z - centreZ
+        const dx = x - centerX
+        const dz = z - centerZ
         // …puis exprimé comme la caméra le voit : à droite, vers le haut de l'image, et vers
         // elle (un coin plus proche de la caméra paraît plus gros : il faut reculer d'autant).
-        const aDroite = dx
-        const enHaut = y * sinus - dz * cosinus
-        const versCamera = y * cosinus + dz * sinus
+        const right = dx
+        const up = y * sin - dz * cos
+        const towardCamera = y * cos + dz * sin
 
         distance = Math.max(
           distance,
-          versCamera + Math.abs(aDroite) / demiLargeur,
-          versCamera + Math.abs(enHaut) / demiHauteur,
+          towardCamera + Math.abs(right) / halfWidth,
+          towardCamera + Math.abs(up) / halfHeight,
         )
       }
     }
   }
 
-  camera.aspect = rapport
-  camera.position.set(centreX, distance * cosinus, centreZ + distance * sinus)
-  camera.lookAt(centreX, 0, centreZ)
+  camera.aspect = aspect
+  camera.position.set(centerX, distance * cos, centerZ + distance * sin)
+  camera.lookAt(centerX, 0, centerZ)
   // La caméra ne recalcule pas ses matrices toute seule : on la laisse à jour.
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()

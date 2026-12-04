@@ -14,7 +14,7 @@ import type { Command } from './simulation/match'
  * français et W sur un clavier américain. Les joueurs ont ainsi « ZQSD » ou « WASD » sous les
  * mêmes doigts, sans réglage.
  */
-const DIRECTION_DE_LA_TOUCHE: ReadonlyMap<string, Direction> = new Map([
+const DIRECTION_BY_KEY: ReadonlyMap<string, Direction> = new Map([
   ['ArrowUp', 'up'],
   ['KeyW', 'up'],
   ['ArrowDown', 'down'],
@@ -26,39 +26,39 @@ const DIRECTION_DE_LA_TOUCHE: ReadonlyMap<string, Direction> = new Map([
 ])
 
 /** Ce que le clavier offre à celui qui l'écoute. */
-export interface Clavier {
+export interface Keyboard {
   /** La commande du moment : la direction de la dernière touche encore tenue, ou rien. */
-  lireCommande(): Command
+  readCommand(): Command
   /** Cesse d'écouter les touches. Peut être appelée deux fois. */
-  arreter(): void
+  stop(): void
 }
 
 /** Écoute les touches de jeu sur la fenêtre. */
-export function ecouterClavier(): Clavier {
+export function listenToKeyboard(): Keyboard {
   /**
    * Les touches de jeu tenues, dans l'ordre où elles ont été enfoncées. La dernière l'emporte ;
    * quand on la relâche, la précédente reprend la main sans qu'on ait à la presser de nouveau.
    */
-  const tenues: string[] = []
+  const heldKeys: string[] = []
 
-  function surToucheEnfoncee(evenement: KeyboardEvent): void {
-    if (!DIRECTION_DE_LA_TOUCHE.has(evenement.code)) return
+  function onKeyDown(event: KeyboardEvent): void {
+    if (!DIRECTION_BY_KEY.has(event.code)) return
 
     // Avec Ctrl, Alt ou Meta, c'est un raccourci du navigateur (Alt + flèche gauche : page
     // précédente). Le jeu n'y touche pas.
-    if (evenement.ctrlKey || evenement.altKey || evenement.metaKey) return
+    if (event.ctrlKey || event.altKey || event.metaKey) return
 
     // La touche est pour le jeu : on annule ce que le navigateur en aurait fait (une flèche
     // fait défiler la page). C'est vrai aussi pour les répétitions d'une touche tenue.
-    evenement.preventDefault()
+    event.preventDefault()
 
     // Une touche tenue renvoie le même événement en rafale : elle garde sa place dans la liste.
-    if (!tenues.includes(evenement.code)) tenues.push(evenement.code)
+    if (!heldKeys.includes(event.code)) heldKeys.push(event.code)
   }
 
-  function surToucheRelachee(evenement: KeyboardEvent): void {
-    const index = tenues.indexOf(evenement.code)
-    if (index !== -1) tenues.splice(index, 1)
+  function onKeyUp(event: KeyboardEvent): void {
+    const index = heldKeys.indexOf(event.code)
+    if (index !== -1) heldKeys.splice(index, 1)
   }
 
   /**
@@ -66,25 +66,25 @@ export function ecouterClavier(): Clavier {
    * plus des touches relâchées. On les considère toutes relâchées : sans cela, le joueur
    * continuerait de courir tout seul au retour.
    */
-  function toutRelacher(): void {
-    tenues.length = 0
+  function releaseAll(): void {
+    heldKeys.length = 0
   }
 
-  window.addEventListener('keydown', surToucheEnfoncee)
-  window.addEventListener('keyup', surToucheRelachee)
-  window.addEventListener('blur', toutRelacher)
+  window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('keyup', onKeyUp)
+  window.addEventListener('blur', releaseAll)
 
   return {
-    lireCommande() {
-      const derniere = tenues[tenues.length - 1]
-      if (derniere === undefined) return { direction: null }
-      return { direction: DIRECTION_DE_LA_TOUCHE.get(derniere) ?? null }
+    readCommand() {
+      const last = heldKeys[heldKeys.length - 1]
+      if (last === undefined) return { direction: null }
+      return { direction: DIRECTION_BY_KEY.get(last) ?? null }
     },
 
-    arreter() {
-      window.removeEventListener('keydown', surToucheEnfoncee)
-      window.removeEventListener('keyup', surToucheRelachee)
-      window.removeEventListener('blur', toutRelacher)
+    stop() {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', releaseAll)
     },
   }
 }

@@ -4,8 +4,8 @@
 // graphique). Le clavier, le compteur de pas et les règles sont les vrais.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { demarrerJeuLocal, type JeuLocal } from '../localGame'
-import { creerSceneJeu, type SceneJeu } from '../rendering/gameScene'
+import { startLocalGame, type LocalGame } from '../localGame'
+import { createGameScene, type GameScene } from '../rendering/gameScene'
 import { TICK_DURATION, BASE_SPEED } from '../simulation/settings'
 
 vi.mock('../rendering/gameScene')
@@ -13,127 +13,127 @@ vi.mock('../rendering/gameScene')
 /** La distance que parcourt un joueur en un pas, en cases. */
 const ONE_TICK = BASE_SPEED * TICK_DURATION
 
-describe('demarrerJeuLocal', () => {
+describe('startLocalGame', () => {
   /** Les fonctions que le jeu a demandé au navigateur d'appeler à la prochaine image. */
-  let images: FrameRequestCallback[]
+  let frames: FrameRequestCallback[]
   /** Doublure du dessin : note ce que le jeu demande de dessiner à chaque image. */
-  const dessiner = vi.fn<SceneJeu['dessiner']>()
+  const draw = vi.fn<GameScene['draw']>()
   /** Doublure de l'arrêt de la scène. */
-  const arreterScene = vi.fn<SceneJeu['arreter']>()
-  let toile: HTMLCanvasElement
-  let jeu: JeuLocal | undefined
+  const stopScene = vi.fn<GameScene['stop']>()
+  let canvas: HTMLCanvasElement
+  let game: LocalGame | undefined
 
   /**
    * Fait arriver une image : appelle la dernière fonction demandée au navigateur.
    *
-   * @param instant le moment de l'image, en millisecondes, comme le donne le navigateur
+   * @param time le moment de l'image, en millisecondes, comme le donne le navigateur
    */
-  function passerImage(instant: number): void {
-    images[images.length - 1]?.(instant)
+  function nextFrame(time: number): void {
+    frames[frames.length - 1]?.(time)
   }
 
   beforeEach(() => {
-    images = []
+    frames = []
     // On remplace le navigateur : c'est le test qui décide quand « l'image arrive ».
-    vi.stubGlobal('requestAnimationFrame', (fonction: FrameRequestCallback) =>
-      images.push(fonction),
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+      frames.push(callback),
     )
-    vi.stubGlobal('cancelAnimationFrame', vi.fn<(identifiant: number) => void>())
-    vi.mocked(creerSceneJeu).mockReturnValue({ dessiner, arreter: arreterScene })
-    toile = document.createElement('canvas')
+    vi.stubGlobal('cancelAnimationFrame', vi.fn<(id: number) => void>())
+    vi.mocked(createGameScene).mockReturnValue({ draw, stop: stopScene })
+    canvas = document.createElement('canvas')
   })
 
   afterEach(() => {
-    jeu?.arreter()
-    jeu = undefined
+    game?.stop()
+    game = undefined
     vi.unstubAllGlobals()
     // Les doublures oublient leurs appels : chaque test repart de zéro.
     vi.clearAllMocks()
   })
 
   it("fait avancer le joueur tant que la touche est tenue, et donne de quoi lisser l'image", () => {
-    jeu = demarrerJeuLocal(toile)
+    game = startLocalGame(canvas)
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }))
-    passerImage(1000) // première image : aucun temps écoulé
-    passerImage(1040) // 40 ms plus tard : 2 pas entiers, et 0,4 pas d'avance
+    nextFrame(1000) // première image : aucun temps écoulé
+    nextFrame(1040) // 40 ms plus tard : 2 pas entiers, et 0,4 pas d'avance
 
-    const [state, avant, fraction] = dessiner.mock.lastCall ?? []
+    const [state, previous, fraction] = draw.mock.lastCall ?? []
     expect(state?.tick).toBe(2)
     expect(state?.players[0]?.x).toBeCloseTo(2 * ONE_TICK, 6)
     // La position d'avant est celle du pas précédent : le dessin se place entre les deux.
-    expect(avant?.[0]?.x).toBeCloseTo(ONE_TICK, 6)
+    expect(previous?.[0]?.x).toBeCloseTo(ONE_TICK, 6)
     expect(fraction).toBeCloseTo(0.4, 6)
   })
 
   it('arrête tout : la boucle, le clavier et la scène', () => {
-    jeu = demarrerJeuLocal(toile)
-    passerImage(1000)
-    const dessins = dessiner.mock.calls.length
+    game = startLocalGame(canvas)
+    nextFrame(1000)
+    const draws = draw.mock.calls.length
 
-    jeu.arreter()
-    jeu.arreter() // une deuxième fois : sans effet
-    passerImage(1016)
-    const touche = new KeyboardEvent('keydown', { code: 'ArrowDown', cancelable: true })
-    window.dispatchEvent(touche)
+    game.stop()
+    game.stop() // une deuxième fois : sans effet
+    nextFrame(1016)
+    const key = new KeyboardEvent('keydown', { code: 'ArrowDown', cancelable: true })
+    window.dispatchEvent(key)
 
-    expect(dessiner).toHaveBeenCalledTimes(dessins)
-    expect(arreterScene).toHaveBeenCalledTimes(1)
+    expect(draw).toHaveBeenCalledTimes(draws)
+    expect(stopScene).toHaveBeenCalledTimes(1)
     // Le clavier n'écoute plus : la touche garde son effet habituel.
-    expect(touche.defaultPrevented).toBe(false)
-    expect(window.__ollaga?.jeu).toBeUndefined()
+    expect(key.defaultPrevented).toBe(false)
+    expect(window.__ollaga?.game).toBeUndefined()
   })
 
   it('ne laisse rien tourner quand la scène 3D ne démarre pas', () => {
-    vi.mocked(creerSceneJeu).mockImplementationOnce(() => {
+    vi.mocked(createGameScene).mockImplementationOnce(() => {
       throw new Error('pas de 3D')
     })
 
-    expect(() => demarrerJeuLocal(toile)).toThrow('pas de 3D')
+    expect(() => startLocalGame(canvas)).toThrow('pas de 3D')
 
-    const touche = new KeyboardEvent('keydown', { code: 'ArrowDown', cancelable: true })
-    window.dispatchEvent(touche)
-    expect(touche.defaultPrevented).toBe(false)
-    expect(images).toHaveLength(0)
+    const key = new KeyboardEvent('keydown', { code: 'ArrowDown', cancelable: true })
+    window.dispatchEvent(key)
+    expect(key.defaultPrevented).toBe(false)
+    expect(frames).toHaveLength(0)
   })
 
   it('le crochet de développement met en pause et avance pas à pas', () => {
-    jeu = demarrerJeuLocal(toile)
-    const crochet = window.__ollaga?.jeu
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
 
-    crochet?.pause(true)
-    crochet?.advance(60, 'right')
-    expect(crochet?.state()).toContain('tick 60')
-    expect(crochet?.state()).toContain('player 1: x=3.50 y=0.00 facing=right')
+    hook?.pause(true)
+    hook?.advance(60, 'right')
+    expect(hook?.state()).toContain('tick 60')
+    expect(hook?.state()).toContain('player 1: x=3.50 y=0.00 facing=right')
 
-    passerImage(1000)
-    passerImage(1040) // en pause, le temps ne passe pas
-    expect(crochet?.state()).toContain('tick 60')
+    nextFrame(1000)
+    nextFrame(1040) // en pause, le temps ne passe pas
+    expect(hook?.state()).toContain('tick 60')
   })
 
   it("en pause, l'image montre l'état exact, sans lissage", () => {
-    jeu = demarrerJeuLocal(toile)
+    game = startLocalGame(canvas)
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }))
-    passerImage(1000)
-    passerImage(1040) // 2 pas, et 0,4 pas d'avance : l'image est entre deux positions
+    nextFrame(1000)
+    nextFrame(1040) // 2 pas, et 0,4 pas d'avance : l'image est entre deux positions
 
-    window.__ollaga?.jeu?.pause(true)
-    passerImage(1056)
+    window.__ollaga?.game?.pause(true)
+    nextFrame(1056)
 
-    const [state, , fraction] = dessiner.mock.lastCall ?? []
+    const [state, , fraction] = draw.mock.lastCall ?? []
     expect(state?.tick).toBe(2)
     // Fraction 1 : le joueur est dessiné à sa position actuelle, celle que décrit `state()`.
     expect(fraction).toBe(1)
   })
 
   it("après une avance par le crochet, l'image montre exactement l'état", () => {
-    jeu = demarrerJeuLocal(toile)
-    window.__ollaga?.jeu?.advance(10, 'right')
-    passerImage(1000) // première image : aucun temps écoulé, donc aucun pas joué
+    game = startLocalGame(canvas)
+    window.__ollaga?.game?.advance(10, 'right')
+    nextFrame(1000) // première image : aucun temps écoulé, donc aucun pas joué
 
-    const [state, avant] = dessiner.mock.lastCall ?? []
+    const [state, previous] = draw.mock.lastCall ?? []
     expect(state?.players[0]?.x).toBeCloseTo(10 * ONE_TICK, 6)
     // La position d'avant a rejoint la position actuelle : quel que soit le lissage, le joueur
     // est dessiné là où il est.
-    expect(avant?.[0]?.x).toBeCloseTo(10 * ONE_TICK, 6)
+    expect(previous?.[0]?.x).toBeCloseTo(10 * ONE_TICK, 6)
   })
 })

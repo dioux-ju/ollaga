@@ -2,7 +2,7 @@
 // tenues, et ce que le jeu laisse au navigateur.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ecouterClavier, type Clavier } from '../keyboard'
+import { listenToKeyboard, type Keyboard } from '../keyboard'
 
 /**
  * Enfonce une touche : envoie l'événement à la fenêtre, comme le ferait le navigateur, et le
@@ -10,32 +10,32 @@ import { ecouterClavier, type Clavier } from '../keyboard'
  *
  * @param code la position de la touche sur le clavier (`ArrowUp`, `KeyW`…)
  */
-function presser(code: string, options: KeyboardEventInit = {}): KeyboardEvent {
-  const evenement = new KeyboardEvent('keydown', { code, cancelable: true, ...options })
-  window.dispatchEvent(evenement)
-  return evenement
+function press(code: string, options: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { code, cancelable: true, ...options })
+  window.dispatchEvent(event)
+  return event
 }
 
 /** Relâche une touche. */
-function relacher(code: string): void {
+function release(code: string): void {
   window.dispatchEvent(new KeyboardEvent('keyup', { code }))
 }
 
-describe('ecouterClavier', () => {
-  let clavier: Clavier
+describe('listenToKeyboard', () => {
+  let keyboard: Keyboard
 
   beforeEach(() => {
-    clavier = ecouterClavier()
+    keyboard = listenToKeyboard()
   })
 
   afterEach(() => {
-    clavier.arreter()
+    keyboard.stop()
     // Les espions posés par un test sur la fenêtre sont retirés.
     vi.restoreAllMocks()
   })
 
   it("ne commande rien tant qu'aucune touche n'est tenue", () => {
-    expect(clavier.lireCommande()).toEqual({ direction: null })
+    expect(keyboard.readCommand()).toEqual({ direction: null })
   })
 
   it.each([
@@ -48,76 +48,76 @@ describe('ecouterClavier', () => {
     ['KeyA', 'left'],
     ['KeyD', 'right'],
   ])('la touche %s commande « %s »', (code, direction) => {
-    presser(code)
-    expect(clavier.lireCommande()).toEqual({ direction })
+    press(code)
+    expect(keyboard.readCommand()).toEqual({ direction })
   })
 
   it('lit la position de la touche, pas la lettre (Z sur un clavier français)', () => {
-    presser('KeyW', { key: 'z' })
-    expect(clavier.lireCommande()).toEqual({ direction: 'up' })
+    press('KeyW', { key: 'z' })
+    expect(keyboard.readCommand()).toEqual({ direction: 'up' })
   })
 
   it('donne raison à la dernière touche enfoncée', () => {
-    presser('ArrowRight')
-    presser('ArrowDown')
-    expect(clavier.lireCommande()).toEqual({ direction: 'down' })
+    press('ArrowRight')
+    press('ArrowDown')
+    expect(keyboard.readCommand()).toEqual({ direction: 'down' })
   })
 
   it('revient à la touche encore tenue quand on relâche la dernière', () => {
-    presser('ArrowRight')
-    presser('ArrowDown')
-    relacher('ArrowDown')
-    expect(clavier.lireCommande()).toEqual({ direction: 'right' })
+    press('ArrowRight')
+    press('ArrowDown')
+    release('ArrowDown')
+    expect(keyboard.readCommand()).toEqual({ direction: 'right' })
   })
 
   it("s'arrête quand tout est relâché", () => {
-    presser('ArrowRight')
-    relacher('ArrowRight')
-    expect(clavier.lireCommande()).toEqual({ direction: null })
+    press('ArrowRight')
+    release('ArrowRight')
+    expect(keyboard.readCommand()).toEqual({ direction: null })
   })
 
   it("ne se laisse pas tromper par la répétition automatique d'une touche tenue", () => {
-    presser('ArrowRight')
-    presser('ArrowDown')
+    press('ArrowRight')
+    press('ArrowDown')
     // Une touche tenue renvoie des « keydown » en rafale : ce n'est pas une nouvelle pression.
-    presser('ArrowRight', { repeat: true })
-    expect(clavier.lireCommande()).toEqual({ direction: 'down' })
+    press('ArrowRight', { repeat: true })
+    expect(keyboard.readCommand()).toEqual({ direction: 'down' })
   })
 
   it('relâche tout quand la fenêtre perd le focus', () => {
-    presser('ArrowRight')
+    press('ArrowRight')
     window.dispatchEvent(new Event('blur'))
-    expect(clavier.lireCommande()).toEqual({ direction: null })
+    expect(keyboard.readCommand()).toEqual({ direction: null })
   })
 
   it('empêche les touches de jeu de faire autre chose (défilement de la page)', () => {
-    expect(presser('ArrowDown').defaultPrevented).toBe(true)
-    expect(presser('ArrowDown', { repeat: true }).defaultPrevented).toBe(true)
-    expect(presser('KeyD').defaultPrevented).toBe(true)
+    expect(press('ArrowDown').defaultPrevented).toBe(true)
+    expect(press('ArrowDown', { repeat: true }).defaultPrevented).toBe(true)
+    expect(press('KeyD').defaultPrevented).toBe(true)
   })
 
   it('laisse passer les raccourcis du navigateur et les autres touches', () => {
-    expect(presser('ArrowLeft', { altKey: true }).defaultPrevented).toBe(false)
-    expect(presser('KeyP').defaultPrevented).toBe(false)
-    expect(clavier.lireCommande()).toEqual({ direction: null })
+    expect(press('ArrowLeft', { altKey: true }).defaultPrevented).toBe(false)
+    expect(press('KeyP').defaultPrevented).toBe(false)
+    expect(keyboard.readCommand()).toEqual({ direction: null })
   })
 
   it("n'écoute plus rien après l'arrêt", () => {
-    clavier.arreter()
-    expect(presser('ArrowRight').defaultPrevented).toBe(false)
-    expect(clavier.lireCommande()).toEqual({ direction: null })
+    keyboard.stop()
+    expect(press('ArrowRight').defaultPrevented).toBe(false)
+    expect(keyboard.readCommand()).toEqual({ direction: null })
   })
 
   it("retire à l'arrêt tous les écouteurs qu'il avait posés sur la fenêtre", () => {
-    const poser = vi.spyOn(window, 'addEventListener')
-    const retirer = vi.spyOn(window, 'removeEventListener')
+    const add = vi.spyOn(window, 'addEventListener')
+    const remove = vi.spyOn(window, 'removeEventListener')
 
-    ecouterClavier().arreter()
+    listenToKeyboard().stop()
 
     // Chaque écouteur posé (type d'événement et fonction) est retiré à l'identique : aucun ne
     // reste accroché à la fenêtre quand on quitte le jeu.
-    expect(poser).toHaveBeenCalled()
-    expect(retirer.mock.calls).toHaveLength(poser.mock.calls.length)
-    expect(retirer.mock.calls).toEqual(expect.arrayContaining(poser.mock.calls))
+    expect(add).toHaveBeenCalled()
+    expect(remove.mock.calls).toHaveLength(add.mock.calls.length)
+    expect(remove.mock.calls).toEqual(expect.arrayContaining(add.mock.calls))
   })
 })

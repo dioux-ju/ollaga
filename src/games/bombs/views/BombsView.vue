@@ -1,22 +1,22 @@
 <script setup lang="ts">
 // Vue du jeu de bombes : une toile, sur laquelle le jeu dessine, et un lien de retour.
-// Tout le jeu est démarré et arrêté par le composable useJeuBombes.
+// Tout le jeu est démarré et arrêté par le composable useBombsGame.
 import { useTemplateRef } from 'vue'
 
 import { ADRESSE_ACCUEIL } from '@/common/address'
 import MessageEcran from '@/common/components/ScreenMessage.vue'
-import { useJeuBombes } from '@/games/bombs/composables/useBombsGame'
+import { useBombsGame } from '@/games/bombs/composables/useBombsGame'
 
 /** La toile : la balise canvas sur laquelle Three.js dessine. */
-const toile = useTemplateRef<HTMLCanvasElement>('toile')
+const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 
-const { erreur } = useJeuBombes(toile)
+const { error } = useBombsGame(canvas)
 </script>
 
 <template>
   <div class="bombes">
-    <canvas v-if="erreur === null" ref="toile" class="bombes__toile"></canvas>
-    <MessageEcran v-else titre="L'affichage 3D n'a pas pu démarrer." :texte="erreur" />
+    <canvas v-if="error === null" ref="canvas" class="bombes__toile"></canvas>
+    <MessageEcran v-else titre="L'affichage 3D n'a pas pu démarrer." :texte="error" />
 
     <a class="bombes__retour" :href="ADRESSE_ACCUEIL">Retour à l'accueil</a>
   </div>

@@ -10,8 +10,8 @@ interface Window {
    */
   __ollaga?: {
     /** Nombre de scènes 3D actuellement en vie. Doit valoir 0 hors d'un jeu. */
-    scenesActives: number
+    activeScenes: number
     /** Le jeu de bombes en cours : lire son état, le figer, l'avancer pas à pas. */
-    jeu?: import('@/games/bombs/localGame').CrochetJeu
+    game?: import('@/games/bombs/localGame').GameHook
   }
 }

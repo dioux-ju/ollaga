@@ -1,7 +1,7 @@
 // La scène du jeu : le terrain et les joueurs, dessinés en 3D d'après l'état de la partie.
 //
 // Ce fichier ne connaît pas Vue et n'applique aucune règle : il lit l'état et le dessine.
-// Il ne lance aucune boucle non plus : il dessine quand on le lui demande (`dessiner`), et
+// Il ne lance aucune boucle non plus : il dessine quand on le lui demande (`draw`), et
 // quand la place disponible change.
 //
 // Repère : la case (x, y) du terrain est au point (x, 0, y) du monde. Une case mesure 1.
@@ -29,35 +29,35 @@ import {
 import type { Direction } from '../simulation/movement'
 import type { MatchState, Player } from '../simulation/match'
 import { WALL, PILLAR, tileAt, type Slot, type Position } from '../simulation/arena'
-import { CHAMP_VERTICAL, HAUTEUR_MUR, cadrerTerrain } from './framing'
+import { VERTICAL_FOV, WALL_HEIGHT, frameArena } from './framing'
 
 /**
  * Densité de pixels maximale. Les écrans très fins (téléphones, portables récents) annoncent 3
  * ou plus : dessiner à cette finesse coûte cher à la carte graphique pour un gain invisible.
  */
-const DENSITE_MAX = 2
+const MAX_PIXEL_RATIO = 2
 
 /** Couleur du fond de la scène : la même que le fond du site (--fond dans base.css). */
-const COULEUR_FOND = 0x16141c
+const BACKGROUND_COLOR = 0x16141c
 
 /** Les deux teintes du sol, posées en damier pour qu'on distingue les cases. */
-const COULEUR_SOL_CLAIR = 0x4b4763
-const COULEUR_SOL_FONCE = 0x413d57
+const FLOOR_COLOR_LIGHT = 0x4b4763
+const FLOOR_COLOR_DARK = 0x413d57
 
 /** Couleur des piliers, les obstacles indestructibles posés une case sur deux. */
-const COULEUR_PILIER = 0xa7a2ba
+const PILLAR_COLOR = 0xa7a2ba
 
 /** Couleur du mur d'enceinte. */
-const COULEUR_MUR = 0x77728c
+const WALL_COLOR = 0x77728c
 
 /** Hauteur d'un pilier, en cases. Plus bas que le mur : il cache moins la case de derrière. */
-const HAUTEUR_PILIER = 0.7
+const PILLAR_HEIGHT = 0.7
 
 /** Côté d'un pilier, en cases. Un peu moins qu'une case, pour qu'on voie le sol autour. */
-const COTE_PILIER = 0.9
+const PILLAR_SIDE = 0.9
 
 /** Couleur du casque selon la place du joueur : rouge, bleu, vert, jaune. */
-const COULEURS_CASQUES: Record<Slot, number> = {
+const HELMET_COLORS: Record<Slot, number> = {
   1: 0xe2533a,
   2: 0x3a8be2,
   3: 0x4fb85a,
@@ -65,25 +65,25 @@ const COULEURS_CASQUES: Record<Slot, number> = {
 }
 
 /** Couleur du corps des joueurs, la même pour tous. */
-const COULEUR_CORPS = 0xdad6e4
+const BODY_COLOR = 0xdad6e4
 
 /** Couleur de la visière, la barre sombre qui montre où le joueur regarde. */
-const COULEUR_VISIERE = 0x1b1924
+const VISOR_COLOR = 0x1b1924
 
 /** Rayon du corps d'un joueur, en cases. */
-const RAYON_CORPS = 0.28
+const BODY_RADIUS = 0.28
 
 /** Hauteur du corps d'un joueur, en cases. Le casque se pose dessus. */
-const HAUTEUR_CORPS = 0.42
+const BODY_HEIGHT = 0.42
 
 /** Rayon du casque, en cases. Un peu plus large que le corps, qu'il dépasse comme un rebord. */
-const RAYON_CASQUE = 0.33
+const HELMET_RADIUS = 0.33
 
 /**
  * De combien tourner un joueur, vu de dessus, pour qu'il regarde dans chaque direction.
  * Sans rotation, il regarde vers le bas de l'écran.
  */
-const ANGLE_DU_REGARD: Record<Direction, number> = {
+const FACING_ANGLE: Record<Direction, number> = {
   down: 0,
   right: Math.PI / 2,
   up: Math.PI,
@@ -91,7 +91,7 @@ const ANGLE_DU_REGARD: Record<Direction, number> = {
 }
 
 /** Ce que la scène offre à celui qui l'a créée. */
-export interface SceneJeu {
+export interface GameScene {
   /**
    * Dessine une image. Chaque joueur est placé entre sa position d'avant et celle de l'état.
    *
@@ -99,19 +99,19 @@ export interface SceneJeu {
    * tombe presque toujours entre deux pas. `fraction` dit où on en est entre les deux
    * (0 : à la position d'avant ; 1 : à celle de l'état), pour que le mouvement reste fluide.
    */
-  dessiner(state: MatchState, avant: ReadonlyArray<Position>, fraction: number): void
+  draw(state: MatchState, previous: ReadonlyArray<Position>, fraction: number): void
 
   /** Rend au navigateur tout ce que la scène occupait. Peut être appelée deux fois. */
-  arreter(): void
+  stop(): void
 }
 
 /**
  * Crochet de vérification, en développement seulement : tient le compte des scènes en vie.
  * Il permet de vérifier depuis la console qu'aucune scène ne survit quand on quitte le jeu.
  */
-function compterScenes(variation: 1 | -1): void {
-  window.__ollaga ??= { scenesActives: 0 }
-  window.__ollaga.scenesActives += variation
+function countScenes(delta: 1 | -1): void {
+  window.__ollaga ??= { activeScenes: 0 }
+  window.__ollaga.activeScenes += delta
 }
 
 /**
@@ -121,46 +121,46 @@ function compterScenes(variation: 1 | -1): void {
  * surtout le nombre d'ordres qui pèse. Avec un objet par case, le terrain en demanderait plus
  * de deux cents ; avec des copies groupées, trois suffisent : le sol, les piliers, le mur.
  */
-function creerCopies(
-  geometrie: BufferGeometry,
-  matiere: Material,
+function createInstances(
+  geometry: BufferGeometry,
+  material: Material,
   tiles: ReadonlyArray<Position>,
 ): InstancedMesh {
-  const copies = new InstancedMesh(geometrie, matiere, tiles.length)
+  const instances = new InstancedMesh(geometry, material, tiles.length)
   // Une matrice dit où poser une copie. On réutilise la même pour les remplir toutes.
-  const emplacement = new Matrix4()
+  const placement = new Matrix4()
   tiles.forEach((position, index) => {
-    copies.setMatrixAt(index, emplacement.makeTranslation(position.x, 0, position.y))
+    instances.setMatrixAt(index, placement.makeTranslation(position.x, 0, position.y))
   })
-  return copies
+  return instances
 }
 
 /**
  * Crée la scène du jeu sur la toile donnée, d'après l'état de départ de la partie.
  * Lève une erreur si le navigateur ne peut pas fournir d'affichage 3D.
  */
-export function creerSceneJeu(toile: HTMLCanvasElement, state: MatchState): SceneJeu {
+export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): GameScene {
   // Le moteur de rendu : c'est lui qui parle à la carte graphique et dessine sur la toile.
   // Il est créé en premier parce que c'est la seule ligne qui peut échouer (pas d'accélération
   // matérielle, par exemple) : à ce moment-là, rien d'autre n'existe qu'il faudrait défaire.
-  const rendu = new WebGLRenderer({ canvas: toile, antialias: true })
+  const renderer = new WebGLRenderer({ canvas, antialias: true })
 
   // La scène : le « monde » qui contient les objets et les lumières.
   const scene = new Scene()
-  scene.background = new Color(COULEUR_FOND)
+  scene.background = new Color(BACKGROUND_COLOR)
 
   // La caméra. Sa position et ses proportions sont réglées par le cadrage, dès que la taille de
   // l'image est connue. Elle dessine ce qui se trouve entre 1 et 1000 cases devant elle.
-  const camera = new PerspectiveCamera(CHAMP_VERTICAL, 1, 1, 1000)
+  const camera = new PerspectiveCamera(VERTICAL_FOV, 1, 1, 1000)
 
   // La mémoire de la carte graphique n'est pas libérée toute seule comme celle de JavaScript.
   // On note ici chaque forme et chaque matière créée, pour tout rendre quand la scène s'arrête.
-  const aLiberer: Array<{ dispose(): void }> = []
+  const disposables: Array<{ dispose(): void }> = []
 
   /** Note une ressource à libérer à l'arrêt, et la rend telle quelle. */
-  function garder<Ressource extends { dispose(): void }>(ressource: Ressource): Ressource {
-    aLiberer.push(ressource)
-    return ressource
+  function track<Resource extends { dispose(): void }>(resource: Resource): Resource {
+    disposables.push(resource)
+    return resource
   }
 
   // --- Le terrain ---
@@ -169,17 +169,17 @@ export function creerSceneJeu(toile: HTMLCanvasElement, state: MatchState): Scen
 
   // On parcourt la grille et son pourtour une seule fois, en rangeant chaque case selon ce
   // qu'on y dessine. Hors de la grille, `tileAt` répond « mur » : c'est le mur d'enceinte.
-  const dalles: Position[] = []
-  const piliers: Position[] = []
-  const murs: Position[] = []
+  const floorTiles: Position[] = []
+  const pillars: Position[] = []
+  const walls: Position[] = []
   for (let y = -1; y <= arena.height; y++) {
     for (let x = -1; x <= arena.width; x++) {
-      const contenu = tileAt(arena, x, y)
-      if (contenu === WALL) {
-        murs.push({ x, y })
+      const content = tileAt(arena, x, y)
+      if (content === WALL) {
+        walls.push({ x, y })
       } else {
-        dalles.push({ x, y })
-        if (contenu === PILLAR) piliers.push({ x, y })
+        floorTiles.push({ x, y })
+        if (content === PILLAR) pillars.push({ x, y })
       }
     }
   }
@@ -189,84 +189,84 @@ export function creerSceneJeu(toile: HTMLCanvasElement, state: MatchState): Scen
 
   // Le sol : une dalle carrée par case, couchée à plat. La matière est blanche, et chaque copie
   // reçoit sa propre teinte, qui s'y multiplie.
-  const geometrieDalle = garder(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
-  const matiereSol = garder(new MeshLambertMaterial())
-  const sol = garder(creerCopies(geometrieDalle, matiereSol, dalles))
-  const teinte = new Color()
-  dalles.forEach(({ x, y }, index) => {
-    const clair = (x + y) % 2 === 0
-    sol.setColorAt(index, teinte.setHex(clair ? COULEUR_SOL_CLAIR : COULEUR_SOL_FONCE))
+  const floorTileGeometry = track(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+  const floorMaterial = track(new MeshLambertMaterial())
+  const floor = track(createInstances(floorTileGeometry, floorMaterial, floorTiles))
+  const tint = new Color()
+  floorTiles.forEach(({ x, y }, index) => {
+    const light = (x + y) % 2 === 0
+    floor.setColorAt(index, tint.setHex(light ? FLOOR_COLOR_LIGHT : FLOOR_COLOR_DARK))
   })
-  scene.add(sol)
+  scene.add(floor)
 
   // Les piliers et le mur : des pavés. `translate` remonte la forme d'une demi-hauteur, pour
   // qu'elle soit posée sur le sol au lieu d'être à moitié enfoncée dedans.
-  const geometriePilier = garder(new BoxGeometry(COTE_PILIER, HAUTEUR_PILIER, COTE_PILIER))
-  geometriePilier.translate(0, HAUTEUR_PILIER / 2, 0)
-  const matierePilier = garder(new MeshLambertMaterial({ color: COULEUR_PILIER }))
-  scene.add(garder(creerCopies(geometriePilier, matierePilier, piliers)))
+  const pillarGeometry = track(new BoxGeometry(PILLAR_SIDE, PILLAR_HEIGHT, PILLAR_SIDE))
+  pillarGeometry.translate(0, PILLAR_HEIGHT / 2, 0)
+  const pillarMaterial = track(new MeshLambertMaterial({ color: PILLAR_COLOR }))
+  scene.add(track(createInstances(pillarGeometry, pillarMaterial, pillars)))
 
-  const geometrieMur = garder(new BoxGeometry(1, HAUTEUR_MUR, 1))
-  geometrieMur.translate(0, HAUTEUR_MUR / 2, 0)
-  const matiereMur = garder(new MeshLambertMaterial({ color: COULEUR_MUR }))
-  scene.add(garder(creerCopies(geometrieMur, matiereMur, murs)))
+  const wallGeometry = track(new BoxGeometry(1, WALL_HEIGHT, 1))
+  wallGeometry.translate(0, WALL_HEIGHT / 2, 0)
+  const wallMaterial = track(new MeshLambertMaterial({ color: WALL_COLOR }))
+  scene.add(track(createInstances(wallGeometry, wallMaterial, walls)))
 
   // --- Les joueurs ---
 
   // Un joueur est fait de trois formes simples : un corps (cylindre), un casque (la moitié haute
   // d'une sphère, posée sur le corps) et une visière (une barre sombre sur l'avant). Les formes
   // sont partagées entre les joueurs ; seule la matière du casque change, pour la couleur.
-  const geometrieCorps = garder(new CylinderGeometry(RAYON_CORPS, RAYON_CORPS, HAUTEUR_CORPS, 16))
-  geometrieCorps.translate(0, HAUTEUR_CORPS / 2, 0)
+  const bodyGeometry = track(new CylinderGeometry(BODY_RADIUS, BODY_RADIUS, BODY_HEIGHT, 16))
+  bodyGeometry.translate(0, BODY_HEIGHT / 2, 0)
 
   // Les deux derniers nombres découpent la sphère du sommet jusqu'à l'équateur : un dôme.
-  const geometrieCasque = garder(
-    new SphereGeometry(RAYON_CASQUE, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  const helmetGeometry = track(
+    new SphereGeometry(HELMET_RADIUS, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
   )
-  geometrieCasque.translate(0, HAUTEUR_CORPS, 0)
+  helmetGeometry.translate(0, BODY_HEIGHT, 0)
 
   // La visière traverse l'avant du casque et en dépasse un peu. Elle est sur le casque, et pas
   // sur le corps, pour rester visible d'en haut quelle que soit la direction du regard. Elle est
   // du côté des Z positifs : le bas de l'écran, là où regarde un joueur au repos.
-  const geometrieVisiere = garder(new BoxGeometry(0.36, 0.14, 0.2))
-  geometrieVisiere.translate(0, HAUTEUR_CORPS + 0.13, RAYON_CASQUE - 0.08)
+  const visorGeometry = track(new BoxGeometry(0.36, 0.14, 0.2))
+  visorGeometry.translate(0, BODY_HEIGHT + 0.13, HELMET_RADIUS - 0.08)
 
-  const matiereCorps = garder(new MeshLambertMaterial({ color: COULEUR_CORPS }))
-  const matiereVisiere = garder(new MeshLambertMaterial({ color: COULEUR_VISIERE }))
+  const bodyMaterial = track(new MeshLambertMaterial({ color: BODY_COLOR }))
+  const visorMaterial = track(new MeshLambertMaterial({ color: VISOR_COLOR }))
 
   // Un groupe par joueur : déplacer ou tourner le groupe déplace ses trois formes ensemble.
-  const pions = state.players.map((player) => {
-    const matiereCasque = garder(new MeshLambertMaterial({ color: COULEURS_CASQUES[player.slot] }))
-    const pion = new Group()
-    pion.add(
-      new Mesh(geometrieCorps, matiereCorps),
-      new Mesh(geometrieCasque, matiereCasque),
-      new Mesh(geometrieVisiere, matiereVisiere),
+  const pawns = state.players.map((player) => {
+    const helmetMaterial = track(new MeshLambertMaterial({ color: HELMET_COLORS[player.slot] }))
+    const pawn = new Group()
+    pawn.add(
+      new Mesh(bodyGeometry, bodyMaterial),
+      new Mesh(helmetGeometry, helmetMaterial),
+      new Mesh(visorGeometry, visorMaterial),
     )
-    scene.add(pion)
-    return pion
+    scene.add(pawn)
+    return pawn
   })
 
   /** Place chaque joueur entre sa position d'avant et sa position actuelle, et le tourne. */
-  function placerJoueurs(
+  function placePlayers(
     players: ReadonlyArray<Player>,
-    avant: ReadonlyArray<Position>,
+    previous: ReadonlyArray<Position>,
     fraction: number,
   ): void {
     players.forEach((player, index) => {
-      const pion = pions[index]
-      if (!pion) return
+      const pawn = pawns[index]
+      if (!pawn) return
       // Sans position d'avant, le joueur est dessiné là où il est.
-      const depart = avant[index] ?? player
-      pion.position.set(
-        depart.x + (player.x - depart.x) * fraction,
+      const from = previous[index] ?? player
+      pawn.position.set(
+        from.x + (player.x - from.x) * fraction,
         0,
-        depart.y + (player.y - depart.y) * fraction,
+        from.y + (player.y - from.y) * fraction,
       )
-      pion.rotation.y = ANGLE_DU_REGARD[player.facing]
+      pawn.rotation.y = FACING_ANGLE[player.facing]
     })
   }
-  placerJoueurs(state.players, state.players, 1)
+  placePlayers(state.players, state.players, 1)
 
   // --- Les lumières ---
 
@@ -275,9 +275,9 @@ export function creerSceneJeu(toile: HTMLCanvasElement, state: MatchState): Scen
   // éclaire depuis sa position vers l'origine, et seule cette direction compte : ici, d'en
   // haut, un peu de la gauche et du côté de la caméra.
   scene.add(new AmbientLight(0xffffff, 1.5))
-  const soleil = new DirectionalLight(0xffffff, 2.5)
-  soleil.position.set(-3, 10, 6)
-  scene.add(soleil)
+  const sun = new DirectionalLight(0xffffff, 2.5)
+  sun.position.set(-3, 10, 6)
+  scene.add(sun)
 
   // --- La taille de l'image ---
 
@@ -285,59 +285,59 @@ export function creerSceneJeu(toile: HTMLCanvasElement, state: MatchState): Scen
    * Ajuste l'image à la place disponible, donnée en pixels CSS.
    * Le nombre de pixels réellement dessinés vaut cette taille multipliée par la densité de l'écran.
    */
-  function ajusterTaille(width: number, height: number): void {
+  function resize(width: number, height: number): void {
     // Une zone sans surface (vue masquée) donnerait un rapport largeur/hauteur absurde.
     if (width === 0 || height === 0) return
 
     // La densité de pixels de l'écran peut changer en cours de route (zoom du navigateur, par
     // exemple) : on la relit à chaque ajustement. On ne la règle que si elle a changé, parce que
     // ce réglage recrée toute la surface de dessin.
-    const densite = Math.min(window.devicePixelRatio, DENSITE_MAX)
-    if (densite !== rendu.getPixelRatio()) rendu.setPixelRatio(densite)
+    const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO)
+    if (pixelRatio !== renderer.getPixelRatio()) renderer.setPixelRatio(pixelRatio)
 
     // « false » : on ne touche pas au style de la toile, c'est le CSS qui décide de sa taille
     // à l'écran. On règle seulement le nombre de pixels réellement dessinés.
-    rendu.setSize(width, height, false)
+    renderer.setSize(width, height, false)
 
     // La forme de l'image a changé : la caméra recule ou avance pour que le terrain tienne.
-    cadrerTerrain(camera, arena.width, arena.height, width / height)
+    frameArena(camera, arena.width, arena.height, width / height)
 
     // Changer la taille efface la toile : on redessine tout de suite pour éviter un clignotement.
-    rendu.render(scene, camera)
+    renderer.render(scene, camera)
   }
 
   // On observe le parent de la toile plutôt que la fenêtre : la scène suit la place qu'on lui
   // donne, quelle qu'en soit la cause. L'observateur prévient aussi une première fois dès le
   // branchement, ce qui règle la taille de départ.
-  const observateur = new ResizeObserver((entrees) => {
-    const zone = entrees[0]?.contentRect
-    if (zone) ajusterTaille(zone.width, zone.height)
+  const observer = new ResizeObserver((entries) => {
+    const rect = entries[0]?.contentRect
+    if (rect) resize(rect.width, rect.height)
   })
-  if (toile.parentElement) observateur.observe(toile.parentElement)
+  if (canvas.parentElement) observer.observe(canvas.parentElement)
 
-  if (import.meta.env.DEV) compterScenes(1)
+  if (import.meta.env.DEV) countScenes(1)
 
-  let arretee = false
+  let stopped = false
 
   return {
-    dessiner(etatActuel, avant, fraction) {
-      placerJoueurs(etatActuel.players, avant, fraction)
-      rendu.render(scene, camera)
+    draw(currentState, previous, fraction) {
+      placePlayers(currentState.players, previous, fraction)
+      renderer.render(scene, camera)
     },
 
-    arreter() {
-      if (arretee) return
-      arretee = true
+    stop() {
+      if (stopped) return
+      stopped = true
 
-      observateur.disconnect()
-      for (const ressource of aLiberer) ressource.dispose()
-      rendu.dispose()
+      observer.disconnect()
+      for (const resource of disposables) resource.dispose()
+      renderer.dispose()
 
       // Un navigateur n'accorde qu'un petit nombre d'affichages 3D en même temps (une quinzaine).
       // On rend le nôtre tout de suite, sans attendre que le navigateur fasse le ménage.
-      rendu.forceContextLoss()
+      renderer.forceContextLoss()
 
-      if (import.meta.env.DEV) compterScenes(-1)
+      if (import.meta.env.DEV) countScenes(-1)
     },
   }
 }

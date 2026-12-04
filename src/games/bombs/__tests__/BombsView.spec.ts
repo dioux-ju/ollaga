@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-import { demarrerJeuLocal, type JeuLocal } from '@/games/bombs/localGame'
-import VueBombes from '../views/BombsView.vue'
+import { startLocalGame, type LocalGame } from '@/games/bombs/localGame'
+import BombsView from '../views/BombsView.vue'
 
 // « spy: true » : le fichier du jeu garde son vrai code, mais les tests peuvent observer
 // ses appels, ou remplacer une réponse le temps d'un test.
@@ -18,30 +18,30 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('VueBombes', () => {
+describe('BombsView', () => {
   describe('quand la 3D démarre', () => {
     /** Remplace le jeu par une doublure qui note seulement qu'on l'arrête, et rend cette note. */
-    function doublerLeJeu() {
-      const arreter = vi.fn<JeuLocal['arreter']>()
-      vi.mocked(demarrerJeuLocal).mockReturnValueOnce({ arreter })
-      return arreter
+    function mockGame() {
+      const stop = vi.fn<LocalGame['stop']>()
+      vi.mocked(startLocalGame).mockReturnValueOnce({ stop })
+      return stop
     }
 
     it('démarre le jeu sur la toile de la vue', () => {
-      doublerLeJeu()
-      const vue = mount(VueBombes)
+      mockGame()
+      const view = mount(BombsView)
 
-      expect(demarrerJeuLocal).toHaveBeenCalledWith(vue.get('canvas').element)
+      expect(startLocalGame).toHaveBeenCalledWith(view.get('canvas').element)
     })
 
     it('arrête le jeu quand on quitte la vue', () => {
-      const arreter = doublerLeJeu()
-      const vue = mount(VueBombes)
-      expect(arreter).not.toHaveBeenCalled()
+      const stop = mockGame()
+      const view = mount(BombsView)
+      expect(stop).not.toHaveBeenCalled()
 
-      vue.unmount()
+      view.unmount()
 
-      expect(arreter).toHaveBeenCalledTimes(1)
+      expect(stop).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -55,21 +55,21 @@ describe('VueBombes', () => {
     })
 
     it("affiche un message d'erreur à la place de la toile", async () => {
-      const vue = mount(VueBombes)
+      const view = mount(BombsView)
       await nextTick()
 
-      expect(vue.text()).toContain("L'affichage 3D n'a pas pu démarrer.")
-      expect(vue.text()).toContain(
+      expect(view.text()).toContain("L'affichage 3D n'a pas pu démarrer.")
+      expect(view.text()).toContain(
         "Vérifie que l'accélération matérielle est activée dans ton navigateur.",
       )
-      expect(vue.find('canvas').exists()).toBe(false)
+      expect(view.find('canvas').exists()).toBe(false)
     })
 
     it("garde le lien de retour à l'accueil", async () => {
-      const vue = mount(VueBombes)
+      const view = mount(BombsView)
       await nextTick()
 
-      expect(vue.get('a[href="#/"]').text()).toBe("Retour à l'accueil")
+      expect(view.get('a[href="#/"]').text()).toBe("Retour à l'accueil")
     })
   })
 })
