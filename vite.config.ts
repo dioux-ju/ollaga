@@ -28,4 +28,11 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    // Vite avertit quand un morceau dépasse 500 ko. Le morceau du jeu en pèse un peu plus de 540
+    // (136 ko une fois compressé), presque entièrement Three.js, et il n'est téléchargé que
+    // lorsqu'on ouvre le jeu : c'est connu et accepté. Le seuil est relevé, pas supprimé, pour
+    // que l'avertissement revienne si ce morceau se met à grossir pour une autre raison.
+    chunkSizeWarningLimit: 700,
+  },
 })

@@ -10,6 +10,14 @@ La carte du projet est dans `README.md`.
 - `npm run type-check`, `npm run lint`, `npm run format`
 - `npm run build` : vérifie les types, puis construit le site dans `dist/`
 
+## Vérifier le jeu dans le navigateur
+
+En développement seulement (absents du site construit), depuis la console :
+
+- `window.__ollaga.jeu` : `pause(true)`, `avancer(60, 'droite')`, `etat()` (la partie en texte),
+  pour contrôler des positions exactes plutôt qu'une impression ;
+- `window.__ollaga.scenesActives` : doit valoir 0 hors d'un jeu.
+
 ## Documents
 
 - Spec du jeu de bombes : `docs/superpowers/specs/2026-12-03-jeu-de-bombes-design.md`
