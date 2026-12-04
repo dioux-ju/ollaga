@@ -3,75 +3,71 @@
 // L'état est un objet simple (nombres, chaînes, tableaux) : il se convertit en JSON tel quel,
 // ce qui servira à l'envoyer aux invités. Tout ce qui fait la partie est dedans ; rien n'est
 // gardé ailleurs. Il n'est jamais réactif : Vue n'a pas à le surveiller 60 fois par seconde.
-import { deplacer, type Direction } from './movement'
-import { DUREE_PAS, VITESSE_BASE } from './settings'
-import { PILIER, caseEn, creerTerrain, departDeLaPlace, type Place, type Terrain } from './arena'
+import { move, type Direction } from './movement'
+import { TICK_DURATION, BASE_SPEED } from './settings'
+import { PILLAR, tileAt, createArena, spawnPoint, type Slot, type Arena } from './arena'
 
 /** Un joueur dans la partie. */
-export interface Joueur {
+export interface Player {
   /** Sa place dans la salle, de 1 à 4 : son coin de départ et la couleur de son casque. */
-  place: Place
+  slot: Slot
   /** Sa position, en cases. */
   x: number
   y: number
   /** La direction vers laquelle il est tourné. */
-  regard: Direction
+  facing: Direction
 }
 
 /** Ce qu'un joueur demande pour un pas : une direction, ou rien. */
-export interface Commande {
+export interface Command {
   direction: Direction | null
 }
 
 /** Tout ce qu'il faut pour décrire une partie à un instant donné. */
-export interface EtatPartie {
+export interface MatchState {
   /** Nombre de pas joués depuis le début : l'horloge de la partie. */
-  pas: number
-  terrain: Terrain
-  joueurs: Joueur[]
+  tick: number
+  arena: Arena
+  players: Player[]
 }
 
 /** Distance que parcourt un joueur en un pas, en cases. */
-const DISTANCE_PAR_PAS = VITESSE_BASE * DUREE_PAS
+const DISTANCE_PER_TICK = BASE_SPEED * TICK_DURATION
 
 /**
  * Crée une partie prête à démarrer : le terrain, et chaque joueur sur le départ de sa place.
  *
  * @param options la taille de la grille, et les places occupées (une par joueur)
  */
-export function creerPartie(options: {
-  largeur: number
-  hauteur: number
-  places: Place[]
-}): EtatPartie {
-  const terrain = creerTerrain(options.largeur, options.hauteur)
-  const joueurs = options.places.map((place): Joueur => {
-    const depart = departDeLaPlace(terrain, place)
-    return { place, x: depart.x, y: depart.y, regard: 'bas' }
+export function createMatch(options: { width: number; height: number; slots: Slot[] }): MatchState {
+  const arena = createArena(options.width, options.height)
+  const players = options.slots.map((slot): Player => {
+    const spawn = spawnPoint(arena, slot)
+    return { slot, x: spawn.x, y: spawn.y, facing: 'down' }
   })
-  return { pas: 0, terrain, joueurs }
+  return { tick: 0, arena, players }
 }
 
 /**
  * Fait avancer la partie d'un pas. L'état est modifié sur place : on ne recopie pas toute la
  * partie 60 fois par seconde.
  *
- * @param etat la partie à faire avancer
- * @param commandes la commande de chaque joueur, dans l'ordre de `etat.joueurs` ; une commande
+ * @param state la partie à faire avancer
+ * @param commands la commande de chaque joueur, dans l'ordre de `state.players` ; une commande
  *   absente vaut « rien »
  */
-export function avancer(etat: EtatPartie, commandes: ReadonlyArray<Commande>): void {
-  etat.joueurs.forEach((joueur, rang) => {
-    const direction = commandes[rang]?.direction ?? null
+export function advance(state: MatchState, commands: ReadonlyArray<Command>): void {
+  state.players.forEach((player, index) => {
+    const direction = commands[index]?.direction ?? null
     if (direction === null) return
 
     // Le joueur se tourne vers la direction demandée, même s'il est bloqué.
-    joueur.regard = direction
-    const position = deplacer(etat.terrain, joueur, direction, DISTANCE_PAR_PAS)
-    joueur.x = position.x
-    joueur.y = position.y
+    player.facing = direction
+    const position = move(state.arena, player, direction, DISTANCE_PER_TICK)
+    player.x = position.x
+    player.y = position.y
   })
-  etat.pas += 1
+  state.tick += 1
 }
 
 /**
@@ -81,25 +77,25 @@ export function avancer(etat: EtatPartie, commandes: ReadonlyArray<Commande>): v
  * libre, `#` pour un pilier, le numéro de sa place là où se tient un joueur. Puis une ligne
  * par joueur, avec sa position exacte.
  */
-export function decrireEtat(etat: EtatPartie): string {
-  const { terrain, joueurs } = etat
-  const lignes = [`pas ${etat.pas}`]
+export function describeState(state: MatchState): string {
+  const { arena, players } = state
+  const lines = [`tick ${state.tick}`]
 
-  for (let y = 0; y < terrain.hauteur; y++) {
-    let rangee = ''
-    for (let x = 0; x < terrain.largeur; x++) {
-      const joueur = joueurs.find((j) => Math.round(j.x) === x && Math.round(j.y) === y)
-      if (joueur) rangee += joueur.place
-      else rangee += caseEn(terrain, x, y) === PILIER ? '#' : '.'
+  for (let y = 0; y < arena.height; y++) {
+    let row = ''
+    for (let x = 0; x < arena.width; x++) {
+      const player = players.find((p) => Math.round(p.x) === x && Math.round(p.y) === y)
+      if (player) row += player.slot
+      else row += tileAt(arena, x, y) === PILLAR ? '#' : '.'
     }
-    lignes.push(rangee)
+    lines.push(row)
   }
 
-  for (const joueur of joueurs) {
-    const x = joueur.x.toFixed(2)
-    const y = joueur.y.toFixed(2)
-    lignes.push(`joueur ${joueur.place} : x=${x} y=${y} regard=${joueur.regard}`)
+  for (const player of players) {
+    const x = player.x.toFixed(2)
+    const y = player.y.toFixed(2)
+    lines.push(`player ${player.slot}: x=${x} y=${y} facing=${player.facing}`)
   }
 
-  return lignes.join('\n')
+  return lines.join('\n')
 }

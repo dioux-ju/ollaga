@@ -27,8 +27,8 @@ import {
 } from 'three'
 
 import type { Direction } from '../simulation/movement'
-import type { EtatPartie, Joueur } from '../simulation/match'
-import { MUR, PILIER, caseEn, type Place, type Position } from '../simulation/arena'
+import type { MatchState, Player } from '../simulation/match'
+import { WALL, PILLAR, tileAt, type Slot, type Position } from '../simulation/arena'
 import { CHAMP_VERTICAL, HAUTEUR_MUR, cadrerTerrain } from './framing'
 
 /**
@@ -57,7 +57,7 @@ const HAUTEUR_PILIER = 0.7
 const COTE_PILIER = 0.9
 
 /** Couleur du casque selon la place du joueur : rouge, bleu, vert, jaune. */
-const COULEURS_CASQUES: Record<Place, number> = {
+const COULEURS_CASQUES: Record<Slot, number> = {
   1: 0xe2533a,
   2: 0x3a8be2,
   3: 0x4fb85a,
@@ -84,10 +84,10 @@ const RAYON_CASQUE = 0.33
  * Sans rotation, il regarde vers le bas de l'écran.
  */
 const ANGLE_DU_REGARD: Record<Direction, number> = {
-  bas: 0,
-  droite: Math.PI / 2,
-  haut: Math.PI,
-  gauche: -Math.PI / 2,
+  down: 0,
+  right: Math.PI / 2,
+  up: Math.PI,
+  left: -Math.PI / 2,
 }
 
 /** Ce que la scène offre à celui qui l'a créée. */
@@ -99,7 +99,7 @@ export interface SceneJeu {
    * tombe presque toujours entre deux pas. `fraction` dit où on en est entre les deux
    * (0 : à la position d'avant ; 1 : à celle de l'état), pour que le mouvement reste fluide.
    */
-  dessiner(etat: EtatPartie, avant: ReadonlyArray<Position>, fraction: number): void
+  dessiner(state: MatchState, avant: ReadonlyArray<Position>, fraction: number): void
 
   /** Rend au navigateur tout ce que la scène occupait. Peut être appelée deux fois. */
   arreter(): void
@@ -124,13 +124,13 @@ function compterScenes(variation: 1 | -1): void {
 function creerCopies(
   geometrie: BufferGeometry,
   matiere: Material,
-  cases: ReadonlyArray<Position>,
+  tiles: ReadonlyArray<Position>,
 ): InstancedMesh {
-  const copies = new InstancedMesh(geometrie, matiere, cases.length)
+  const copies = new InstancedMesh(geometrie, matiere, tiles.length)
   // Une matrice dit où poser une copie. On réutilise la même pour les remplir toutes.
   const emplacement = new Matrix4()
-  cases.forEach((position, rang) => {
-    copies.setMatrixAt(rang, emplacement.makeTranslation(position.x, 0, position.y))
+  tiles.forEach((position, index) => {
+    copies.setMatrixAt(index, emplacement.makeTranslation(position.x, 0, position.y))
   })
   return copies
 }
@@ -139,7 +139,7 @@ function creerCopies(
  * Crée la scène du jeu sur la toile donnée, d'après l'état de départ de la partie.
  * Lève une erreur si le navigateur ne peut pas fournir d'affichage 3D.
  */
-export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): SceneJeu {
+export function creerSceneJeu(toile: HTMLCanvasElement, state: MatchState): SceneJeu {
   // Le moteur de rendu : c'est lui qui parle à la carte graphique et dessine sur la toile.
   // Il est créé en premier parce que c'est la seule ligne qui peut échouer (pas d'accélération
   // matérielle, par exemple) : à ce moment-là, rien d'autre n'existe qu'il faudrait défaire.
@@ -165,21 +165,21 @@ export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): Scene
 
   // --- Le terrain ---
 
-  const { terrain } = etat
+  const { arena } = state
 
   // On parcourt la grille et son pourtour une seule fois, en rangeant chaque case selon ce
-  // qu'on y dessine. Hors de la grille, `caseEn` répond « mur » : c'est le mur d'enceinte.
+  // qu'on y dessine. Hors de la grille, `tileAt` répond « mur » : c'est le mur d'enceinte.
   const dalles: Position[] = []
   const piliers: Position[] = []
   const murs: Position[] = []
-  for (let y = -1; y <= terrain.hauteur; y++) {
-    for (let x = -1; x <= terrain.largeur; x++) {
-      const contenu = caseEn(terrain, x, y)
-      if (contenu === MUR) {
+  for (let y = -1; y <= arena.height; y++) {
+    for (let x = -1; x <= arena.width; x++) {
+      const contenu = tileAt(arena, x, y)
+      if (contenu === WALL) {
         murs.push({ x, y })
       } else {
         dalles.push({ x, y })
-        if (contenu === PILIER) piliers.push({ x, y })
+        if (contenu === PILLAR) piliers.push({ x, y })
       }
     }
   }
@@ -193,9 +193,9 @@ export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): Scene
   const matiereSol = garder(new MeshLambertMaterial())
   const sol = garder(creerCopies(geometrieDalle, matiereSol, dalles))
   const teinte = new Color()
-  dalles.forEach(({ x, y }, rang) => {
+  dalles.forEach(({ x, y }, index) => {
     const clair = (x + y) % 2 === 0
-    sol.setColorAt(rang, teinte.setHex(clair ? COULEUR_SOL_CLAIR : COULEUR_SOL_FONCE))
+    sol.setColorAt(index, teinte.setHex(clair ? COULEUR_SOL_CLAIR : COULEUR_SOL_FONCE))
   })
   scene.add(sol)
 
@@ -235,8 +235,8 @@ export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): Scene
   const matiereVisiere = garder(new MeshLambertMaterial({ color: COULEUR_VISIERE }))
 
   // Un groupe par joueur : déplacer ou tourner le groupe déplace ses trois formes ensemble.
-  const pions = etat.joueurs.map((joueur) => {
-    const matiereCasque = garder(new MeshLambertMaterial({ color: COULEURS_CASQUES[joueur.place] }))
+  const pions = state.players.map((player) => {
+    const matiereCasque = garder(new MeshLambertMaterial({ color: COULEURS_CASQUES[player.slot] }))
     const pion = new Group()
     pion.add(
       new Mesh(geometrieCorps, matiereCorps),
@@ -249,24 +249,24 @@ export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): Scene
 
   /** Place chaque joueur entre sa position d'avant et sa position actuelle, et le tourne. */
   function placerJoueurs(
-    joueurs: ReadonlyArray<Joueur>,
+    players: ReadonlyArray<Player>,
     avant: ReadonlyArray<Position>,
     fraction: number,
   ): void {
-    joueurs.forEach((joueur, rang) => {
-      const pion = pions[rang]
+    players.forEach((player, index) => {
+      const pion = pions[index]
       if (!pion) return
       // Sans position d'avant, le joueur est dessiné là où il est.
-      const depart = avant[rang] ?? joueur
+      const depart = avant[index] ?? player
       pion.position.set(
-        depart.x + (joueur.x - depart.x) * fraction,
+        depart.x + (player.x - depart.x) * fraction,
         0,
-        depart.y + (joueur.y - depart.y) * fraction,
+        depart.y + (player.y - depart.y) * fraction,
       )
-      pion.rotation.y = ANGLE_DU_REGARD[joueur.regard]
+      pion.rotation.y = ANGLE_DU_REGARD[player.facing]
     })
   }
-  placerJoueurs(etat.joueurs, etat.joueurs, 1)
+  placerJoueurs(state.players, state.players, 1)
 
   // --- Les lumières ---
 
@@ -285,9 +285,9 @@ export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): Scene
    * Ajuste l'image à la place disponible, donnée en pixels CSS.
    * Le nombre de pixels réellement dessinés vaut cette taille multipliée par la densité de l'écran.
    */
-  function ajusterTaille(largeur: number, hauteur: number): void {
+  function ajusterTaille(width: number, height: number): void {
     // Une zone sans surface (vue masquée) donnerait un rapport largeur/hauteur absurde.
-    if (largeur === 0 || hauteur === 0) return
+    if (width === 0 || height === 0) return
 
     // La densité de pixels de l'écran peut changer en cours de route (zoom du navigateur, par
     // exemple) : on la relit à chaque ajustement. On ne la règle que si elle a changé, parce que
@@ -297,10 +297,10 @@ export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): Scene
 
     // « false » : on ne touche pas au style de la toile, c'est le CSS qui décide de sa taille
     // à l'écran. On règle seulement le nombre de pixels réellement dessinés.
-    rendu.setSize(largeur, hauteur, false)
+    rendu.setSize(width, height, false)
 
     // La forme de l'image a changé : la caméra recule ou avance pour que le terrain tienne.
-    cadrerTerrain(camera, terrain.largeur, terrain.hauteur, largeur / hauteur)
+    cadrerTerrain(camera, arena.width, arena.height, width / height)
 
     // Changer la taille efface la toile : on redessine tout de suite pour éviter un clignotement.
     rendu.render(scene, camera)
@@ -321,7 +321,7 @@ export function creerSceneJeu(toile: HTMLCanvasElement, etat: EtatPartie): Scene
 
   return {
     dessiner(etatActuel, avant, fraction) {
-      placerJoueurs(etatActuel.joueurs, avant, fraction)
+      placerJoueurs(etatActuel.players, avant, fraction)
       rendu.render(scene, camera)
     },
 

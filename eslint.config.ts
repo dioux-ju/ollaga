@@ -32,7 +32,7 @@ export default defineConfigWithVueTs(
   // La simulation doit donner le même résultat partout (page, test, hôte, invité) : elle n'a
   // droit ni à Vue, ni à Three.js, ni à la page, ni à l'horloge, ni au hasard du navigateur.
   {
-    name: 'ollaga/simulation-pure',
+    name: 'ollaga/pure-simulation',
     files: ['src/games/*/simulation/**/*.ts'],
     ignores: ['**/__tests__/**'],
     rules: {

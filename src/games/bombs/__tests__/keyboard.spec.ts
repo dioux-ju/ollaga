@@ -39,14 +39,14 @@ describe('ecouterClavier', () => {
   })
 
   it.each([
-    ['ArrowUp', 'haut'],
-    ['ArrowDown', 'bas'],
-    ['ArrowLeft', 'gauche'],
-    ['ArrowRight', 'droite'],
-    ['KeyW', 'haut'],
-    ['KeyS', 'bas'],
-    ['KeyA', 'gauche'],
-    ['KeyD', 'droite'],
+    ['ArrowUp', 'up'],
+    ['ArrowDown', 'down'],
+    ['ArrowLeft', 'left'],
+    ['ArrowRight', 'right'],
+    ['KeyW', 'up'],
+    ['KeyS', 'down'],
+    ['KeyA', 'left'],
+    ['KeyD', 'right'],
   ])('la touche %s commande « %s »', (code, direction) => {
     presser(code)
     expect(clavier.lireCommande()).toEqual({ direction })
@@ -54,20 +54,20 @@ describe('ecouterClavier', () => {
 
   it('lit la position de la touche, pas la lettre (Z sur un clavier français)', () => {
     presser('KeyW', { key: 'z' })
-    expect(clavier.lireCommande()).toEqual({ direction: 'haut' })
+    expect(clavier.lireCommande()).toEqual({ direction: 'up' })
   })
 
   it('donne raison à la dernière touche enfoncée', () => {
     presser('ArrowRight')
     presser('ArrowDown')
-    expect(clavier.lireCommande()).toEqual({ direction: 'bas' })
+    expect(clavier.lireCommande()).toEqual({ direction: 'down' })
   })
 
   it('revient à la touche encore tenue quand on relâche la dernière', () => {
     presser('ArrowRight')
     presser('ArrowDown')
     relacher('ArrowDown')
-    expect(clavier.lireCommande()).toEqual({ direction: 'droite' })
+    expect(clavier.lireCommande()).toEqual({ direction: 'right' })
   })
 
   it("s'arrête quand tout est relâché", () => {
@@ -81,7 +81,7 @@ describe('ecouterClavier', () => {
     presser('ArrowDown')
     // Une touche tenue renvoie des « keydown » en rafale : ce n'est pas une nouvelle pression.
     presser('ArrowRight', { repeat: true })
-    expect(clavier.lireCommande()).toEqual({ direction: 'bas' })
+    expect(clavier.lireCommande()).toEqual({ direction: 'down' })
   })
 
   it('relâche tout quand la fenêtre perd le focus', () => {

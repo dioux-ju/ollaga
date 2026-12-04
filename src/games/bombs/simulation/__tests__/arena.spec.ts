@@ -1,18 +1,18 @@
 // Tests du terrain : la grille, ses piliers, son mur d'enceinte et les quatre départs.
 import { describe, expect, it } from 'vitest'
 
-import { TAILLES_GRILLE } from '../settings'
-import { MUR, PILIER, VIDE, caseEn, creerTerrain, departDeLaPlace, estLibre } from '../arena'
+import { GRID_SIZES } from '../settings'
+import { WALL, PILLAR, EMPTY, tileAt, createArena, spawnPoint, isWalkable } from '../arena'
 
-describe('creerTerrain', () => {
+describe('createArena', () => {
   it('range une case par emplacement de la grille', () => {
-    expect(creerTerrain(13, 11).cases).toHaveLength(143)
+    expect(createArena(13, 11).tiles).toHaveLength(143)
   })
 
   it('pose un pilier là où les deux coordonnées sont impaires, et rien ailleurs', () => {
-    const terrain = creerTerrain(13, 11)
-    expect(caseEn(terrain, 1, 1)).toBe(PILIER)
-    expect(caseEn(terrain, 11, 9)).toBe(PILIER)
+    const arena = createArena(13, 11)
+    expect(tileAt(arena, 1, 1)).toBe(PILLAR)
+    expect(tileAt(arena, 11, 9)).toBe(PILLAR)
     for (const [x, y] of [
       [0, 0],
       [1, 0],
@@ -20,28 +20,28 @@ describe('creerTerrain', () => {
       [2, 2],
       [12, 10],
     ] as const) {
-      expect(caseEn(terrain, x, y)).toBe(VIDE)
+      expect(tileAt(arena, x, y)).toBe(EMPTY)
     }
   })
 
   it.each([
-    ['petite', 20],
-    ['classique', 30],
-    ['grande', 42],
-  ] as const)('grille %s : %i piliers', (taille, attendu) => {
-    const { largeur, hauteur } = TAILLES_GRILLE[taille]
-    const piliers = creerTerrain(largeur, hauteur).cases.filter((c) => c === PILIER)
-    expect(piliers).toHaveLength(attendu)
+    ['small', 20],
+    ['classic', 30],
+    ['large', 42],
+  ] as const)('grille %s : %i piliers', (size, expected) => {
+    const { width, height } = GRID_SIZES[size]
+    const pillars = createArena(width, height).tiles.filter((tile) => tile === PILLAR)
+    expect(pillars).toHaveLength(expected)
   })
 
   it('refuse une largeur ou une hauteur paire', () => {
-    expect(() => creerTerrain(12, 11)).toThrow(RangeError)
-    expect(() => creerTerrain(13, 10)).toThrow(RangeError)
+    expect(() => createArena(12, 11)).toThrow(RangeError)
+    expect(() => createArena(13, 10)).toThrow(RangeError)
   })
 })
 
-describe('caseEn et estLibre', () => {
-  const terrain = creerTerrain(13, 11)
+describe('tileAt et isWalkable', () => {
+  const arena = createArena(13, 11)
 
   it('répondent « mur » pour tout ce qui est hors de la grille', () => {
     for (const [x, y] of [
@@ -50,23 +50,23 @@ describe('caseEn et estLibre', () => {
       [0, -1],
       [0, 11],
     ] as const) {
-      expect(caseEn(terrain, x, y)).toBe(MUR)
-      expect(estLibre(terrain, x, y)).toBe(false)
+      expect(tileAt(arena, x, y)).toBe(WALL)
+      expect(isWalkable(arena, x, y)).toBe(false)
     }
   })
 
   it('ne laissent passer que les cases vides', () => {
-    expect(estLibre(terrain, 0, 0)).toBe(true)
-    expect(estLibre(terrain, 1, 1)).toBe(false)
+    expect(isWalkable(arena, 0, 0)).toBe(true)
+    expect(isWalkable(arena, 1, 1)).toBe(false)
   })
 })
 
-describe('departDeLaPlace', () => {
+describe('spawnPoint', () => {
   it('met chaque place dans son coin', () => {
-    const terrain = creerTerrain(13, 11)
-    expect(departDeLaPlace(terrain, 1)).toEqual({ x: 0, y: 0 })
-    expect(departDeLaPlace(terrain, 2)).toEqual({ x: 12, y: 10 })
-    expect(departDeLaPlace(terrain, 3)).toEqual({ x: 12, y: 0 })
-    expect(departDeLaPlace(terrain, 4)).toEqual({ x: 0, y: 10 })
+    const arena = createArena(13, 11)
+    expect(spawnPoint(arena, 1)).toEqual({ x: 0, y: 0 })
+    expect(spawnPoint(arena, 2)).toEqual({ x: 12, y: 10 })
+    expect(spawnPoint(arena, 3)).toEqual({ x: 12, y: 0 })
+    expect(spawnPoint(arena, 4)).toEqual({ x: 0, y: 10 })
   })
 })

@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { demarrerJeuLocal, type JeuLocal } from '../localGame'
 import { creerSceneJeu, type SceneJeu } from '../rendering/gameScene'
-import { DUREE_PAS, VITESSE_BASE } from '../simulation/settings'
+import { TICK_DURATION, BASE_SPEED } from '../simulation/settings'
 
 vi.mock('../rendering/gameScene')
 
 /** La distance que parcourt un joueur en un pas, en cases. */
-const UN_PAS = VITESSE_BASE * DUREE_PAS
+const ONE_TICK = BASE_SPEED * TICK_DURATION
 
 describe('demarrerJeuLocal', () => {
   /** Les fonctions que le jeu a demandé au navigateur d'appeler à la prochaine image. */
@@ -57,11 +57,11 @@ describe('demarrerJeuLocal', () => {
     passerImage(1000) // première image : aucun temps écoulé
     passerImage(1040) // 40 ms plus tard : 2 pas entiers, et 0,4 pas d'avance
 
-    const [etat, avant, fraction] = dessiner.mock.lastCall ?? []
-    expect(etat?.pas).toBe(2)
-    expect(etat?.joueurs[0]?.x).toBeCloseTo(2 * UN_PAS, 6)
+    const [state, avant, fraction] = dessiner.mock.lastCall ?? []
+    expect(state?.tick).toBe(2)
+    expect(state?.players[0]?.x).toBeCloseTo(2 * ONE_TICK, 6)
     // La position d'avant est celle du pas précédent : le dessin se place entre les deux.
-    expect(avant?.[0]?.x).toBeCloseTo(UN_PAS, 6)
+    expect(avant?.[0]?.x).toBeCloseTo(ONE_TICK, 6)
     expect(fraction).toBeCloseTo(0.4, 6)
   })
 
@@ -101,13 +101,13 @@ describe('demarrerJeuLocal', () => {
     const crochet = window.__ollaga?.jeu
 
     crochet?.pause(true)
-    crochet?.avancer(60, 'droite')
-    expect(crochet?.etat()).toContain('pas 60')
-    expect(crochet?.etat()).toContain('joueur 1 : x=3.50 y=0.00 regard=droite')
+    crochet?.advance(60, 'right')
+    expect(crochet?.state()).toContain('tick 60')
+    expect(crochet?.state()).toContain('player 1: x=3.50 y=0.00 facing=right')
 
     passerImage(1000)
     passerImage(1040) // en pause, le temps ne passe pas
-    expect(crochet?.etat()).toContain('pas 60')
+    expect(crochet?.state()).toContain('tick 60')
   })
 
   it("en pause, l'image montre l'état exact, sans lissage", () => {
@@ -119,21 +119,21 @@ describe('demarrerJeuLocal', () => {
     window.__ollaga?.jeu?.pause(true)
     passerImage(1056)
 
-    const [etat, , fraction] = dessiner.mock.lastCall ?? []
-    expect(etat?.pas).toBe(2)
-    // Fraction 1 : le joueur est dessiné à sa position actuelle, celle que décrit `etat()`.
+    const [state, , fraction] = dessiner.mock.lastCall ?? []
+    expect(state?.tick).toBe(2)
+    // Fraction 1 : le joueur est dessiné à sa position actuelle, celle que décrit `state()`.
     expect(fraction).toBe(1)
   })
 
   it("après une avance par le crochet, l'image montre exactement l'état", () => {
     jeu = demarrerJeuLocal(toile)
-    window.__ollaga?.jeu?.avancer(10, 'droite')
+    window.__ollaga?.jeu?.advance(10, 'right')
     passerImage(1000) // première image : aucun temps écoulé, donc aucun pas joué
 
-    const [etat, avant] = dessiner.mock.lastCall ?? []
-    expect(etat?.joueurs[0]?.x).toBeCloseTo(10 * UN_PAS, 6)
+    const [state, avant] = dessiner.mock.lastCall ?? []
+    expect(state?.players[0]?.x).toBeCloseTo(10 * ONE_TICK, 6)
     // La position d'avant a rejoint la position actuelle : quel que soit le lissage, le joueur
     // est dessiné là où il est.
-    expect(avant?.[0]?.x).toBeCloseTo(10 * UN_PAS, 6)
+    expect(avant?.[0]?.x).toBeCloseTo(10 * ONE_TICK, 6)
   })
 })

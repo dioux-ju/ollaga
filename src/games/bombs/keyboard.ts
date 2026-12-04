@@ -4,7 +4,7 @@
 // pas de simulation, « quelle direction veut le joueur maintenant ? ». Ce fichier tient donc à
 // jour la liste des touches tenues, et répond à cette question.
 import type { Direction } from './simulation/movement'
-import type { Commande } from './simulation/match'
+import type { Command } from './simulation/match'
 
 /**
  * La direction commandée par chaque touche de jeu.
@@ -15,20 +15,20 @@ import type { Commande } from './simulation/match'
  * mêmes doigts, sans réglage.
  */
 const DIRECTION_DE_LA_TOUCHE: ReadonlyMap<string, Direction> = new Map([
-  ['ArrowUp', 'haut'],
-  ['KeyW', 'haut'],
-  ['ArrowDown', 'bas'],
-  ['KeyS', 'bas'],
-  ['ArrowLeft', 'gauche'],
-  ['KeyA', 'gauche'],
-  ['ArrowRight', 'droite'],
-  ['KeyD', 'droite'],
+  ['ArrowUp', 'up'],
+  ['KeyW', 'up'],
+  ['ArrowDown', 'down'],
+  ['KeyS', 'down'],
+  ['ArrowLeft', 'left'],
+  ['KeyA', 'left'],
+  ['ArrowRight', 'right'],
+  ['KeyD', 'right'],
 ])
 
 /** Ce que le clavier offre à celui qui l'écoute. */
 export interface Clavier {
   /** La commande du moment : la direction de la dernière touche encore tenue, ou rien. */
-  lireCommande(): Commande
+  lireCommande(): Command
   /** Cesse d'écouter les touches. Peut être appelée deux fois. */
   arreter(): void
 }
@@ -57,8 +57,8 @@ export function ecouterClavier(): Clavier {
   }
 
   function surToucheRelachee(evenement: KeyboardEvent): void {
-    const rang = tenues.indexOf(evenement.code)
-    if (rang !== -1) tenues.splice(rang, 1)
+    const index = tenues.indexOf(evenement.code)
+    if (index !== -1) tenues.splice(index, 1)
   }
 
   /**

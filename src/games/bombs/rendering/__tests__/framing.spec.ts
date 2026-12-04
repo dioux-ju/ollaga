@@ -7,15 +7,15 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 
-import { TAILLES_GRILLE } from '../../simulation/settings'
+import { GRID_SIZES } from '../../simulation/settings'
 import { CHAMP_VERTICAL, HAUTEUR_MUR, MARGE_CADRAGE, cadrerTerrain } from '../framing'
 
 /** Jusqu'où va le terrain à l'écran : 1 = il touche un bord, plus de 1 = il dépasse. */
-function etendue(camera: PerspectiveCamera, largeur: number, hauteur: number): number {
+function etendue(camera: PerspectiveCamera, width: number, height: number): number {
   let maximum = 0
-  for (const x of [-1.5, largeur + 0.5]) {
+  for (const x of [-1.5, width + 0.5]) {
     for (const y of [0, HAUTEUR_MUR]) {
-      for (const z of [-1.5, hauteur + 0.5]) {
+      for (const z of [-1.5, height + 0.5]) {
         const coin = new Vector3(x, y, z).project(camera)
         maximum = Math.max(maximum, Math.abs(coin.x), Math.abs(coin.y))
       }
@@ -24,23 +24,20 @@ function etendue(camera: PerspectiveCamera, largeur: number, hauteur: number): n
   return maximum
 }
 
-describe.each(Object.values(TAILLES_GRILLE))(
-  'grille $largeur × $hauteur',
-  ({ largeur, hauteur }) => {
-    // Des fenêtres ordinaires, et des extrêmes : un téléphone tenu debout (9/21), un écran très
-    // large (32/9), et au-delà des deux côtés (0,2 et 6).
-    it.each([0.2, 9 / 21, 0.5, 1, 16 / 9, 3, 32 / 9, 6])(
-      'tient en entier dans une fenêtre de proportions %f',
-      (rapport) => {
-        const camera = new PerspectiveCamera(CHAMP_VERTICAL, 1, 1, 1000)
-        cadrerTerrain(camera, largeur, hauteur, rapport)
-        expect(camera.aspect).toBe(rapport)
-        // Ni coupé (plus de 1), ni perdu au loin (bien moins que la marge).
-        expect(etendue(camera, largeur, hauteur)).toBeCloseTo(MARGE_CADRAGE, 6)
-      },
-    )
-  },
-)
+describe.each(Object.values(GRID_SIZES))('grille $width × $height', ({ width, height }) => {
+  // Des fenêtres ordinaires, et des extrêmes : un téléphone tenu debout (9/21), un écran très
+  // large (32/9), et au-delà des deux côtés (0,2 et 6).
+  it.each([0.2, 9 / 21, 0.5, 1, 16 / 9, 3, 32 / 9, 6])(
+    'tient en entier dans une fenêtre de proportions %f',
+    (rapport) => {
+      const camera = new PerspectiveCamera(CHAMP_VERTICAL, 1, 1, 1000)
+      cadrerTerrain(camera, width, height, rapport)
+      expect(camera.aspect).toBe(rapport)
+      // Ni coupé (plus de 1), ni perdu au loin (bien moins que la marge).
+      expect(etendue(camera, width, height)).toBeCloseTo(MARGE_CADRAGE, 6)
+    },
+  )
+})
 
 it("regarde le terrain de dessus, penchée vers le bas de l'écran", () => {
   const camera = new PerspectiveCamera(CHAMP_VERTICAL, 1, 1, 1000)

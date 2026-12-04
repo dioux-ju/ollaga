@@ -8,12 +8,12 @@ import { creerPasFixe, demarrerBoucle } from './loop'
 import { ecouterClavier } from './keyboard'
 import { creerSceneJeu } from './rendering/gameScene'
 import type { Direction } from './simulation/movement'
-import { avancer, creerPartie, decrireEtat } from './simulation/match'
+import { advance, createMatch, describeState } from './simulation/match'
 import {
-  DUREE_PAS,
-  PAS_MAX_PAR_IMAGE,
-  TAILLES_GRILLE,
-  TAILLE_PAR_DEFAUT,
+  TICK_DURATION,
+  MAX_TICKS_PER_FRAME,
+  GRID_SIZES,
+  DEFAULT_GRID_SIZE,
 } from './simulation/settings'
 
 /** Ce que le jeu offre à celui qui l'a démarré. */
@@ -27,12 +27,12 @@ export interface JeuLocal {
  * Il sert à vérifier le jeu depuis la console du navigateur, à des positions exactes.
  */
 export interface CrochetJeu {
-  /** L'état de la partie, en texte (voir `decrireEtat`). */
-  etat(): string
+  /** L'état de la partie, en texte (voir `describeState`). */
+  state(): string
   /** Fige ou relance le temps. */
   pause(enPause: boolean): void
-  /** Joue `pas` pas d'un coup, avec cette direction tenue (ou aucune). */
-  avancer(pas: number, direction?: Direction | null): void
+  /** Joue `ticks` pas d'un coup, avec cette direction tenue (ou aucune). */
+  advance(ticks: number, direction?: Direction | null): void
 }
 
 /**
@@ -41,13 +41,13 @@ export interface CrochetJeu {
  */
 export function demarrerJeuLocal(toile: HTMLCanvasElement): JeuLocal {
   // Un seul joueur pour l'instant, à la place 1 : le coin en haut à gauche.
-  const etat = creerPartie({ ...TAILLES_GRILLE[TAILLE_PAR_DEFAUT], places: [1] })
+  const state = createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [1] })
 
   // La scène d'abord : elle seule peut échouer (pas de 3D sur cette machine). Si elle échoue,
   // ni le clavier ni la boucle n'ont été mis en route, et il n'y a rien à arrêter.
-  const scene = creerSceneJeu(toile, etat)
+  const scene = creerSceneJeu(toile, state)
   const clavier = ecouterClavier()
-  const pasFixe = creerPasFixe(DUREE_PAS, PAS_MAX_PAR_IMAGE)
+  const pasFixe = creerPasFixe(TICK_DURATION, MAX_TICKS_PER_FRAME)
 
   /**
    * La position de chaque joueur juste avant le dernier pas joué. Entre deux pas, le dessin
@@ -55,15 +55,15 @@ export function demarrerJeuLocal(toile: HTMLCanvasElement): JeuLocal {
    * rend le mouvement fluide sur un écran qui affiche plus de 60 images par seconde.
    * Le tableau est créé une fois, puis réécrit sur place.
    */
-  const avant = etat.joueurs.map((joueur) => ({ x: joueur.x, y: joueur.y }))
+  const avant = state.players.map((player) => ({ x: player.x, y: player.y }))
 
   /** Recopie la position actuelle de chaque joueur dans `avant`. */
   function noterPositions(): void {
-    etat.joueurs.forEach((joueur, rang) => {
-      const position = avant[rang]
+    state.players.forEach((player, index) => {
+      const position = avant[index]
       if (position === undefined) return
-      position.x = joueur.x
-      position.y = joueur.y
+      position.x = player.x
+      position.y = player.y
     })
   }
 
@@ -72,28 +72,28 @@ export function demarrerJeuLocal(toile: HTMLCanvasElement): JeuLocal {
 
   const boucle = demarrerBoucle((secondes) => {
     // En pause, le temps écoulé n'est pas compté : rien ne sera rattrapé à la reprise.
-    const pas = enPause ? 0 : pasFixe.ajouter(secondes)
+    const ticks = enPause ? 0 : pasFixe.ajouter(secondes)
 
-    for (let i = 0; i < pas; i++) {
+    for (let i = 0; i < ticks; i++) {
       noterPositions()
-      avancer(etat, [clavier.lireCommande()])
+      advance(state, [clavier.lireCommande()])
     }
 
     // La fraction dit où on en est entre le dernier pas joué et le suivant. En pause, on
     // dessine l'état exact (fraction 1 : le joueur est à sa position actuelle).
-    scene.dessiner(etat, avant, enPause ? 1 : pasFixe.fraction())
+    scene.dessiner(state, avant, enPause ? 1 : pasFixe.fraction())
   })
 
   if (import.meta.env.DEV) {
     const crochet: CrochetJeu = {
-      etat() {
-        return decrireEtat(etat)
+      state() {
+        return describeState(state)
       },
       pause(valeur) {
         enPause = valeur
       },
-      avancer(pas, direction = null) {
-        for (let i = 0; i < pas; i++) avancer(etat, [{ direction }])
+      advance(ticks, direction = null) {
+        for (let i = 0; i < ticks; i++) advance(state, [{ direction }])
         // La position d'avant rejoint la position actuelle : la prochaine image montre
         // exactement l'état, sans glissement entre deux positions.
         noterPositions()
