@@ -67,7 +67,8 @@ n'affiche rien. Le **rendu** dessine l'état qu'on lui donne, sans rien décider
 | `clavier.ts`                | les touches tenues, traduites en une commande                                  |
 | `views/`, `composables/`    | l'écran du jeu, et ce qui le relie au reste : démarrer, arrêter, dire l'erreur |
 
-Une règle ESLint (`ollaga/simulation-pure`) refuse tout import étranger dans `simulation/`.
+Une règle ESLint (`ollaga/simulation-pure`) interdit à `simulation/` d'importer Vue, Three.js ou
+un fichier d'un autre dossier, et d'utiliser la page, l'horloge ou `Math.random`.
 
 ## Je veux changer…
 

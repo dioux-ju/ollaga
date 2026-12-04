@@ -44,6 +44,12 @@ export default defineConfigWithVueTs(
               group: ['vue', 'three', 'three/*'],
               message: 'La simulation reste du TypeScript pur.',
             },
+            {
+              // Sortir du dossier, c'est pouvoir atteindre la page par un détour : le clavier,
+              // le rendu ou une vue. La simulation n'importe que ses propres fichiers (`./…`).
+              group: ['../*', '@/*'],
+              message: "La simulation n'importe que ses propres fichiers.",
+            },
           ],
         },
       ],

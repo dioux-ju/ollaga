@@ -27,7 +27,9 @@ function etendue(camera: PerspectiveCamera, largeur: number, hauteur: number): n
 describe.each(Object.values(TAILLES_GRILLE))(
   'grille $largeur × $hauteur',
   ({ largeur, hauteur }) => {
-    it.each([0.5, 1, 16 / 9, 3])(
+    // Des fenêtres ordinaires, et des extrêmes : un téléphone tenu debout (9/21), un écran très
+    // large (32/9), et au-delà des deux côtés (0,2 et 6).
+    it.each([0.2, 9 / 21, 0.5, 1, 16 / 9, 3, 32 / 9, 6])(
       'tient en entier dans une fenêtre de proportions %f',
       (rapport) => {
         const camera = new PerspectiveCamera(CHAMP_VERTICAL, 1, 1, 1000)
