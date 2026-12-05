@@ -43,8 +43,8 @@ export function frameArena(
   const sin = Math.sin(tilt)
   const cos = Math.cos(tilt)
 
-  // À une distance d devant elle, la caméra voit jusqu'à d × demiHauteur au-dessus de son axe,
-  // et d × demiLargeur sur le côté. La marge réduit un peu cette zone.
+  // À une distance d devant elle, la caméra voit jusqu'à d × halfHeight au-dessus de son axe,
+  // et d × halfWidth sur le côté. La marge réduit un peu cette zone.
   const halfHeight = Math.tan(MathUtils.degToRad(camera.fov) / 2) * FRAMING_MARGIN
   const halfWidth = halfHeight * aspect
 
