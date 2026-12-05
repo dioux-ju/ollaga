@@ -384,7 +384,8 @@ ne se devinent pas :
 
 - Les commentaires, les titres des tests, les messages d'erreur (`Une grille a des dimensions
   impaires…`), les textes de la console et les messages de la règle ESLint : des phrases, en
-  français.
+  français. Une seule exception : quand un titre de test cite le nom d'une fonction ou une
+  valeur du code, ce nom suit (`describe('readAddress')`, la phrase qui suit reste en français).
 - Ce que voit un joueur : les textes des écrans, le nom et la description du jeu, l'identifiant
   `'bombes'` et l'adresse `#/bombes`.
 - Les noms déjà identiques dans les deux langues ou imposés par un outil : `x`, `y`, `id`,
@@ -433,6 +434,7 @@ Pour les prochaines étapes. Chacun sera confirmé dans le plan de l'étape conc
 | hôte / invité           | `host` / `guest`    |
 | réseau                  | `network`           |
 | ambiance                | `theme`             |
+| donjon                  | `dungeon`           |
 | graine (du hasard)      | `seed`              |
 | jeton                   | `token`             |
 | victoire / défaite      | `win` / `loss`      |

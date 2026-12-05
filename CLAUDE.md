@@ -14,14 +14,16 @@ La carte du projet est dans `README.md`.
 
 En développement seulement (absents du site construit), depuis la console :
 
-- `window.__ollaga.jeu` : `pause(true)`, `avancer(60, 'droite')`, `etat()` (la partie en texte),
+- `window.__ollaga.game` : `pause(true)`, `advance(60, 'right')`, `state()` (la partie en texte),
   pour contrôler des positions exactes plutôt qu'une impression ;
-- `window.__ollaga.scenesActives` : doit valoir 0 hors d'un jeu.
+- `window.__ollaga.activeScenes` : doit valoir 0 hors d'un jeu.
 
 ## Documents
 
 - Spec du jeu de bombes : `docs/superpowers/specs/2026-12-03-jeu-de-bombes-design.md`
 - Un plan par étape : `docs/superpowers/plans/`
+- Table des noms, du français des documents à l'anglais du code :
+  `docs/superpowers/specs/2026-12-04-noms-en-anglais.md`
 
 ## Règles
 
@@ -34,5 +36,8 @@ Chacune vient d'un vrai problème rencontré sur ce projet.
    qu'on mesure.
 5. `git status` avant chaque commit : pas de cache d'outil (`.vite/`), pas de `dist/`.
 6. Une petite étape à la fois, expliquée ; commit et push seulement avec l'accord de l'auteur.
-7. Objets Three.js jamais réactifs ; composants atomiques sans composable ; commentaires en
-   français.
+7. Objets Three.js jamais réactifs ; composants atomiques sans composable.
+8. Identifiants en anglais : fichiers, fonctions, constantes, types, valeurs de données, classes
+   CSS. Un mot français a un seul mot anglais : le prendre dans la table des noms, ou l'y ajouter.
+   Restent en français : les commentaires, les titres des tests, les textes affichés, les
+   messages d'erreur, l'identifiant et l'adresse d'un jeu (`bombes`, `#/bombes`).

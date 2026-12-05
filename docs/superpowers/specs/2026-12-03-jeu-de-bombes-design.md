@@ -430,18 +430,18 @@ revient au plan.
 src/
   main.ts, App.vue
   common/             ce qui est partagé entre les jeux — le strict minimum
-    reseau/           la salle p2p : connexion, places, jetons (PeerJS est ici,
+    network/          la salle p2p : connexion, places, jetons (PeerJS est ici,
                       et nulle part ailleurs)
-    composables/      useSalle, …
+    composables/      useRoom, …
     components/       boutons, champs, cartes
     views/            accueil, salon
-  jeux/
+  games/
     index.ts          la liste des jeux, chacun chargé à la demande
-    bombes/
+    bombs/
       simulation/     les règles, les réglages, le hasard à graine, les bots
-      rendu/          la scène Three.js
-      ambiances/      une ambiance = un fichier de données (donjon.ts)
-      reseau/         les messages propres au jeu, l'anticipation locale
+      rendering/      la scène Three.js
+      themes/         une ambiance = un fichier de données (dungeon.ts)
+      network/        les messages propres au jeu, l'anticipation locale
       composables/    le lien avec Vue
       components/     scores en jeu, réglages du salon propres au jeu
       assets/         les modèles 3D retenus
