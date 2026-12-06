@@ -1,4 +1,5 @@
-// La scène du jeu : le terrain et les joueurs, dessinés en 3D d'après l'état de la partie.
+// La scène du jeu : le terrain, les joueurs et les bombes, dessinés en 3D d'après l'état de la
+// partie.
 //
 // Ce fichier ne connaît pas Vue et n'applique aucune règle : il lit l'état et le dessine.
 // Il ne lance aucune boucle non plus : il dessine quand on le lui demande (`draw`), et
@@ -9,14 +10,10 @@
 import {
   AmbientLight,
   BoxGeometry,
-  type BufferGeometry,
   Color,
   CylinderGeometry,
   DirectionalLight,
   Group,
-  InstancedMesh,
-  type Material,
-  Matrix4,
   Mesh,
   MeshLambertMaterial,
   PerspectiveCamera,
@@ -26,10 +23,12 @@ import {
   WebGLRenderer,
 } from 'three'
 
+import type { Bomb } from '../simulation/bombs'
 import type { Direction } from '../simulation/movement'
 import type { MatchState, Player } from '../simulation/match'
 import { WALL, PILLAR, tileAt, type Slot, type Position } from '../simulation/arena'
 import { VERTICAL_FOV, WALL_HEIGHT, frameArena } from './framing'
+import { createDynamicInstances, createInstances, placeInstances } from './instances'
 
 /**
  * Densité de pixels maximale. Les écrans très fins (téléphones, portables récents) annoncent 3
@@ -79,6 +78,18 @@ const BODY_HEIGHT = 0.42
 /** Rayon du casque, en cases. Un peu plus large que le corps, qu'il dépasse comme un rebord. */
 const HELMET_RADIUS = 0.33
 
+/** Couleur des bombes : presque noire, pour trancher sur le sol. */
+const BOMB_COLOR = 0x17151e
+
+/** Rayon d'une bombe, en cases. */
+const BOMB_RADIUS = 0.3
+
+/** Le battement d'une bombe : de combien sa taille varie autour de la normale (0,08 : ± 8 %). */
+const BOMB_PULSE = 0.08
+
+/** Durée d'un battement, en pas de simulation (24 pas : 0,4 seconde). */
+const BOMB_PULSE_TICKS = 24
+
 /**
  * De combien tourner un joueur, vu de dessus, pour qu'il regarde dans chaque direction.
  * Sans rotation, il regarde vers le bas de l'écran.
@@ -115,24 +126,12 @@ function countScenes(delta: 1 | -1): void {
 }
 
 /**
- * Pose la même forme sur plusieurs cases, en un seul objet.
- *
- * Chaque objet de la scène coûte un « ordre de dessin » envoyé à la carte graphique, et c'est
- * surtout le nombre d'ordres qui pèse. Avec un objet par case, le terrain en demanderait plus
- * de deux cents ; avec des copies groupées, trois suffisent : le sol, les piliers, le mur.
+ * La taille d'une bombe à cet instant (1 : sa taille normale). Elle « bat » : sa taille oscille
+ * autour de la normale. Le battement est calculé d'après la mèche, donc d'après l'état de la
+ * partie : le dessin ne lit aucune horloge, et une partie en pause montre une bombe figée.
  */
-function createInstances(
-  geometry: BufferGeometry,
-  material: Material,
-  tiles: ReadonlyArray<Position>,
-): InstancedMesh {
-  const instances = new InstancedMesh(geometry, material, tiles.length)
-  // Une matrice dit où poser une copie. On réutilise la même pour les remplir toutes.
-  const placement = new Matrix4()
-  tiles.forEach((position, index) => {
-    instances.setMatrixAt(index, placement.makeTranslation(position.x, 0, position.y))
-  })
-  return instances
+function bombScale(bomb: Bomb): number {
+  return 1 + BOMB_PULSE * Math.sin((bomb.fuse / BOMB_PULSE_TICKS) * Math.PI * 2)
 }
 
 /**
@@ -268,6 +267,19 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
   }
   placePlayers(state.players, state.players, 1)
 
+  // --- Les bombes ---
+
+  // Une bombe est une sphère sombre, remontée de son rayon pour être posée sur le sol. Ce sont
+  // des copies changeantes : leur nombre et leur place suivent la partie, image après image. Il
+  // ne peut pas y avoir plus de bombes que de cases, d'où la capacité.
+  const bombGeometry = track(new SphereGeometry(BOMB_RADIUS, 16, 12))
+  bombGeometry.translate(0, BOMB_RADIUS, 0)
+  const bombMaterial = track(new MeshLambertMaterial({ color: BOMB_COLOR }))
+  const bombs = track(
+    createDynamicInstances(bombGeometry, bombMaterial, arena.width * arena.height),
+  )
+  scene.add(bombs)
+
   // --- Les lumières ---
 
   // Deux lumières, et aucune ombre portée : une d'ambiance pour qu'aucune face ne soit noire,
@@ -322,6 +334,7 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
   return {
     draw(currentState, previous, fraction) {
       placePlayers(currentState.players, previous, fraction)
+      placeInstances(bombs, currentState.bombs, bombScale)
       renderer.render(scene, camera)
     },
 
