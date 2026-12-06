@@ -126,6 +126,59 @@ describe('explodeBombs', () => {
   })
 })
 
+describe('réaction en chaîne', () => {
+  it('une bombe touchée explose aussitôt, bien avant la fin de sa mèche', () => {
+    const state = arena7()
+    state.bombs.push(bomb(2, 2), bomb(4, 2, 2, 100))
+    explodeBombs(state)
+    expect(state.bombs).toEqual([])
+    expect(grid(state)).toEqual([
+      '..*.*..',
+      '.#*#*#.',
+      '*******',
+      '.#*#*#.',
+      '..*.*..',
+      '.#.#.#.',
+      '......2',
+    ])
+  })
+
+  it('se propage de bombe en bombe', () => {
+    const state = arena7()
+    state.bombs.push(bomb(0, 0), bomb(2, 0, 2, 100), bomb(4, 0, 2, 100))
+    explodeBombs(state)
+    expect(state.bombs).toEqual([])
+    expect(grid(state).slice(0, 3)).toEqual(['*******', '*#*#*#.', '*.*.*..'])
+  })
+
+  it("la flamme traverse la bombe qu'elle déclenche", () => {
+    const state = arena7()
+    state.bombs.push(bomb(0, 0, 4), bomb(2, 0, 1, 100))
+    explodeBombs(state)
+    expect(state.bombs).toEqual([]) // la seconde est bien partie
+    expect(flameAt(state.flames, 4, 0)).toBeDefined() // la seconde, seule, s'arrêterait en (3, 0)
+  })
+
+  it("deux bombes qui se touchent n'explosent qu'une fois chacune", () => {
+    const state = arena7()
+    // La première déclenche la seconde, dont la flamme revient sur la case de la première.
+    state.bombs.push(bomb(2, 2), bomb(3, 2, 2, 100))
+    explodeBombs(state)
+    expect(state.bombs).toEqual([])
+    expect(state.flames).toHaveLength(10) // dix cases, aucune en double
+  })
+
+  it('une bombe posée sur une case qui brûle explose au même pas', () => {
+    const state = arena7()
+    state.flames.push({ x: 2, y: 2, ticksLeft: 10 })
+    state.bombs.push(bomb(2, 2, 2, 150))
+    explodeBombs(state)
+    expect(state.bombs).toEqual([])
+    expect(state.flames).toHaveLength(9)
+    expect(flameAt(state.flames, 2, 2)?.ticksLeft).toBe(FLAME_TICKS)
+  })
+})
+
 describe('dans une partie', () => {
   it("l'explosion arrive exactement 150 pas après la pose", () => {
     const state = createMatch({ width: 7, height: 7, slots: [1] })

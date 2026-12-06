@@ -114,7 +114,8 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
     if (command?.bomb) placeBomb(state, player)
   })
 
-  // 4. Les bombes dont la mèche est finie explosent (voir blast.ts).
+  // 4. Les bombes dont la mèche est finie explosent, et avec elles toutes celles que leurs
+  //    flammes atteignent (voir blast.ts).
   explodeBombs(state)
 
   // 5. Le compteur de pas avance.

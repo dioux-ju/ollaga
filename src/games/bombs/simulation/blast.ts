@@ -2,7 +2,8 @@
 //
 // Quand la mèche d'une bombe est finie, elle explose : une flamme sur sa case, puis un bras dans
 // chacune des quatre directions, long de sa portée. Un mur ou un pilier arrête un bras. Un bloc
-// l'arrête aussi, mais il est détruit, et sa case brûle.
+// l'arrête aussi, mais il est détruit, et sa case brûle. Une autre bombe n'arrête pas le bras :
+// la flamme la traverse et la fait exploser aussitôt.
 //
 // Une flamme est un objet simple, rangé dans la liste `flames` de la partie. Comme la mèche, sa
 // durée se compte en pas de simulation, pas en secondes.
@@ -48,7 +49,13 @@ export function ageFlames(state: MatchState): void {
 }
 
 /**
- * Fait exploser les bombes dont la mèche est finie, dans l'ordre où elles ont été posées.
+ * Fait exploser les bombes dont la mèche est finie, puis toutes celles que leurs flammes
+ * atteignent : c'est la réaction en chaîne. Une bombe touchée par une flamme explose pendant le
+ * même pas, quelle que soit la mèche qui lui restait.
+ *
+ * On ne sait pas d'avance combien de bombes vont partir : chaque explosion peut en déclencher
+ * d'autres. Les bombes à faire exploser attendent donc dans une file d'attente, qu'on vide une
+ * bombe après l'autre et qui se remplit en cours de route. Le pas est fini quand elle est vide.
  *
  * Les blocs touchés ne sont retirés qu'à la fin, quand toutes les bombes du pas ont explosé.
  * Deux bombes qui explosent au même pas explosent « en même temps » : un bloc détruit par la
@@ -60,20 +67,41 @@ export function explodeBombs(state: MatchState): void {
   // bloc touché par deux bombes n'est noté qu'une fois.
   const destroyed = new Set<number>()
 
+  // La file d'attente : les bombes qui explosent pendant ce pas, dans l'ordre où elles y entrent.
+  const queue: Bomb[] = []
+  enqueueBombs(state, queue)
+
+  // Cette boucle voit aussi les bombes ajoutées à la file pendant qu'elle tourne : après chaque
+  // explosion, on y met celles que les nouvelles flammes viennent d'atteindre.
+  for (const bomb of queue) {
+    blast(state, bomb, destroyed)
+    enqueueBombs(state, queue)
+  }
+
+  // La file est vide, toutes les bombes du pas ont explosé : les blocs touchés laissent une
+  // case libre.
+  for (const tile of destroyed) state.arena.tiles[tile] = EMPTY
+}
+
+/**
+ * Met dans la file d'attente les bombes qui doivent exploser : celles dont la mèche est finie,
+ * et celles qui sont posées sur une case qui brûle.
+ *
+ * Une bombe quitte le terrain au moment où elle entre dans la file. Elle ne peut donc pas y
+ * entrer deux fois : chaque bombe explose une seule fois, et la cascade finit toujours.
+ */
+function enqueueBombs(state: MatchState, queue: Bomb[]): void {
   let index = 0
   while (index < state.bombs.length) {
     const bomb = state.bombs[index]
-    if (bomb !== undefined && bomb.fuse <= 0) {
+    if (bomb !== undefined && (bomb.fuse <= 0 || flameAt(state.flames, bomb.x, bomb.y))) {
       // La bombe quitte la liste : la suivante prend sa place, on ne change donc pas d'indice.
       state.bombs.splice(index, 1)
-      blast(state, bomb, destroyed)
+      queue.push(bomb)
     } else {
       index += 1
     }
   }
-
-  // Toutes les bombes du pas ont explosé : les blocs touchés laissent une case libre.
-  for (const tile of destroyed) state.arena.tiles[tile] = EMPTY
 }
 
 /** Fait partir les flammes d'une bombe : sa case, puis un bras dans chaque direction. */

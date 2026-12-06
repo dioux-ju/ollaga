@@ -106,6 +106,7 @@ choses sont sur la même case, on voit dans l'ordre : le joueur, la bombe, la fl
 | démarrer / arrêter     | `start` / `stop` |                                                                                            |
 | relancer (la partie)   | `restart`        | `GameHook.restart`.                                                                        |
 | créer / lire / dessiner | `create` / `read` / `draw` |                                                                                 |
+| file d'attente / y mettre | `queue` / `enqueue` | Les bombes qui attendent d'exploser pendant un tick : `enqueueBombs`.                 |
 
 ### Les mots de l'application
 
