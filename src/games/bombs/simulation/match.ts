@@ -89,7 +89,8 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
     if (direction !== null) {
       // Le joueur se tourne vers la direction demandée, même s'il est bloqué.
       player.facing = direction
-      const position = move(state.arena, player, direction, DISTANCE_PER_TICK)
+      // Les bombes posées font obstacle, sauf celle qu'il chevauche encore (voir movement.ts).
+      const position = move(state.arena, state.bombs, player, direction, DISTANCE_PER_TICK)
       player.x = position.x
       player.y = position.y
     }

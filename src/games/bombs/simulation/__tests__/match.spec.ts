@@ -59,6 +59,15 @@ describe('advance', () => {
     expect(state.players[1]?.x).toBeCloseTo(8.5, 6)
   })
 
+  it('le joueur sort de sa bombe et ne peut plus y revenir', () => {
+    const state = createMatch({ ...classic, slots: [1] })
+    advance(state, [{ direction: null, bomb: true }])
+    for (let i = 0; i < 20; i++) advance(state, [{ direction: 'right', bomb: false }]) // x ≈ 1,17
+    for (let i = 0; i < 40; i++) advance(state, [{ direction: 'left', bomb: false }])
+    expect(state.players[0]?.x).toBe(1) // arrêté au centre de la case voisine
+    expect(state.bombs).toHaveLength(1) // la bombe est toujours là
+  })
+
   // Une suite de 100 commandes : 30 pas à droite, 20 en bas, 40 à gauche, 10 sans rien.
   const SEQUENCE: Array<[number, Direction | null]> = [
     [30, 'right'],

@@ -1,5 +1,6 @@
-// Tests du déplacement : avancer dans un couloir, buter contre un obstacle, et glisser dans un
-// couloir quand on tourne un peu trop tôt ou trop tard (l'aide au virage).
+// Tests du déplacement : avancer dans un couloir, buter contre un obstacle, glisser dans un
+// couloir quand on tourne un peu trop tôt ou trop tard (l'aide au virage), et buter contre une
+// bombe dès qu'on en est sorti.
 //
 // Terrain d'essai de 5 × 5 cases, piliers en (1,1), (3,1), (1,3) et (3,3) :
 //
@@ -19,7 +20,18 @@ const arena = createArena(5, 5)
 
 /** Où se trouve un joueur parti de (x, y), après un déplacement sur le terrain d'essai. */
 function after(x: number, y: number, direction: Direction, distance: number): Position {
-  return move(arena, { x, y }, direction, distance)
+  return move(arena, [], { x, y }, direction, distance)
+}
+
+/** La même chose, avec une bombe posée sur le terrain d'essai. */
+function afterWith(
+  bomb: Position,
+  x: number,
+  y: number,
+  direction: Direction,
+  distance: number,
+): Position {
+  return move(arena, [bomb], { x, y }, direction, distance)
 }
 
 describe('en ligne droite', () => {
@@ -36,7 +48,7 @@ describe('en ligne droite', () => {
 
   it('ne modifie pas la position reçue', () => {
     const start = { x: 0, y: 0 }
-    move(arena, start, 'right', 0.25)
+    move(arena, [], start, 'right', 0.25)
     expect(start).toEqual({ x: 0, y: 0 })
   })
 
@@ -100,7 +112,7 @@ describe('aide au virage', () => {
   })
 
   it("suit la tolérance qu'on lui donne", () => {
-    expect(move(arena, { x: 1.2, y: 0 }, 'down', 0.1, 1).x).toBeCloseTo(1.3, 9)
+    expect(move(arena, [], { x: 1.2, y: 0 }, 'down', 0.1, 1).x).toBeCloseTo(1.3, 9)
   })
 
   it('ne fait pas glisser vers le mur', () => {
@@ -108,12 +120,59 @@ describe('aide au virage', () => {
   })
 })
 
-it("ne triche jamais, quelles que soient les touches (2000 pas rejoués à l'identique)", () => {
+describe('avec une bombe', () => {
+  it('laisse le poseur sortir de la case de sa bombe', () => {
+    expect(afterWith({ x: 0, y: 0 }, 0, 0, 'right', 0.25)).toEqual({ x: 0.25, y: 0 })
+  })
+
+  it("le laisse revenir vers le centre tant qu'il la chevauche", () => {
+    expect(afterWith({ x: 0, y: 0 }, 0.5, 0, 'left', 0.25)).toEqual({ x: 0.25, y: 0 })
+  })
+
+  it("le bloque dès qu'il en est sorti", () => {
+    expect(afterWith({ x: 0, y: 0 }, 1, 0, 'left', 0.25)).toEqual({ x: 1, y: 0 })
+  })
+
+  it("arrête un joueur qui arrive, au centre de la case d'avant", () => {
+    expect(afterWith({ x: 4, y: 0 }, 2.9, 0, 'right', 0.25)).toEqual({ x: 3, y: 0 })
+  })
+
+  it('bloque aussi à la verticale', () => {
+    expect(afterWith({ x: 0, y: 2 }, 0, 1, 'down', 0.25)).toEqual({ x: 0, y: 1 })
+  })
+
+  it("ferme le couloir pour l'aide au virage", () => {
+    // Sans la bombe, le joueur glisserait vers le couloir de la colonne 2.
+    expect(afterWith({ x: 2, y: 1 }, 1.8, 0, 'down', 0.1)).toEqual({ x: 1.8, y: 0 })
+  })
+
+  it('laisse traverser celui qui était à cheval sur la case au moment de la pose', () => {
+    expect(afterWith({ x: 2, y: 0 }, 1.4, 0, 'right', 0.25).x).toBeCloseTo(1.65, 9)
+  })
+
+  it('deux bombes enferment un joueur dans son coin', () => {
+    const bombs = [
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ]
+    expect(move(arena, bombs, { x: 0, y: 0 }, 'right', 0.25)).toEqual({ x: 0, y: 0 })
+    expect(move(arena, bombs, { x: 0, y: 0 }, 'down', 0.25)).toEqual({ x: 0, y: 0 })
+  })
+})
+
+/**
+ * Promène un joueur pendant 2000 pas sur le terrain classique, parti du coin en haut à gauche,
+ * et vérifie à chaque pas qu'il ne triche pas. Les touches sont tirées par un petit générateur à
+ * graine : la promenade est toujours la même.
+ *
+ * @param bombs les cases occupées par une bombe pendant toute la promenade
+ * @returns la distance parcourue, en cases
+ */
+function walk(bombs: ReadonlyArray<Position>): number {
   const bigArena = createArena(13, 11)
   const directions = ['up', 'down', 'left', 'right'] as const
   const distance = BASE_SPEED * TICK_DURATION
 
-  // Petit générateur à graine : le test rejoue toujours la même promenade.
   let seed = 12345
   const draw = (maximum: number): number => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -126,7 +185,7 @@ it("ne triche jamais, quelles que soient les touches (2000 pas rejoués à l'ide
   for (let tick = 0; tick < 2000; tick++) {
     // Une nouvelle touche tous les 7 pas : le joueur change d'avis en plein milieu des cases.
     if (tick % 7 === 0) direction = directions[draw(4)] ?? 'right'
-    const next = move(bigArena, position, direction, distance)
+    const next = move(bigArena, bombs, position, direction, distance)
 
     // 1. Toujours sur une ligne ou une colonne de centres.
     expect(Number.isInteger(next.x) || Number.isInteger(next.y)).toBe(true)
@@ -136,10 +195,27 @@ it("ne triche jamais, quelles que soient les touches (2000 pas rejoués à l'ide
     // 3. Jamais plus vite que demandé.
     const travelled = Math.abs(next.x - position.x) + Math.abs(next.y - position.y)
     expect(travelled).toBeLessThanOrEqual(distance + 1e-9)
+    // 4. Jamais à cheval sur une bombe : il reste à une case au moins de chacune.
+    for (const bomb of bombs) {
+      expect(Math.abs(next.x - bomb.x) >= 1 || Math.abs(next.y - bomb.y) >= 1).toBe(true)
+    }
 
     total += travelled
     position = next
   }
+  return total
+}
 
-  expect(total).toBeGreaterThan(10) // la promenade a vraiment eu lieu
+it("ne triche jamais, quelles que soient les touches (2000 pas rejoués à l'identique)", () => {
+  expect(walk([])).toBeGreaterThan(10) // la promenade a vraiment eu lieu
+})
+
+it("n'entre jamais dans la case d'une bombe (les mêmes 2000 pas, avec quatre bombes)", () => {
+  const bombs = [
+    { x: 4, y: 0 },
+    { x: 6, y: 2 },
+    { x: 2, y: 6 },
+    { x: 12, y: 4 },
+  ]
+  expect(walk(bombs)).toBeGreaterThan(10)
 })
