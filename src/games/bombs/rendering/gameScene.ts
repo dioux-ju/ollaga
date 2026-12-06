@@ -1,5 +1,5 @@
-// La scène du jeu : le terrain, les joueurs et les bombes, dessinés en 3D d'après l'état de la
-// partie.
+// La scène du jeu : le terrain, les joueurs, les bombes et les flammes, dessinés en 3D d'après
+// l'état de la partie.
 //
 // Ce fichier ne connaît pas Vue et n'applique aucune règle : il lit l'état et le dessine.
 // Il ne lance aucune boucle non plus : il dessine quand on le lui demande (`draw`), et
@@ -15,6 +15,7 @@ import {
   DirectionalLight,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   PerspectiveCamera,
   PlaneGeometry,
@@ -24,6 +25,8 @@ import {
 } from 'three'
 
 import type { Bomb } from '../simulation/bombs'
+import type { Flame } from '../simulation/blast'
+import { FLAME_TICKS } from '../simulation/settings'
 import type { Direction } from '../simulation/movement'
 import type { MatchState, Player } from '../simulation/match'
 import { WALL, PILLAR, tileAt, type Slot, type Position } from '../simulation/arena'
@@ -90,6 +93,18 @@ const BOMB_PULSE = 0.08
 /** Durée d'un battement, en pas de simulation (24 pas : 0,4 seconde). */
 const BOMB_PULSE_TICKS = 24
 
+/** Couleur des flammes : un orange vif, la seule couleur chaude du terrain. */
+const FLAME_COLOR = 0xff8a1f
+
+/** Côté d'une flamme, en cases. Un peu moins qu'une case : on voit qu'elle tient sur une case. */
+const FLAME_SIDE = 0.8
+
+/** Hauteur d'une flamme, en cases. Plus basse qu'un pilier : elle ne cache pas ce qui l'entoure. */
+const FLAME_HEIGHT = 0.4
+
+/** Taille d'une flamme au moment de s'éteindre (1 : sa taille à l'explosion). */
+const FLAME_MIN_SCALE = 0.4
+
 /**
  * De combien tourner un joueur, vu de dessus, pour qu'il regarde dans chaque direction.
  * Sans rotation, il regarde vers le bas de l'écran.
@@ -132,6 +147,15 @@ function countScenes(delta: 1 | -1): void {
  */
 function bombScale(bomb: Bomb): number {
   return 1 + BOMB_PULSE * Math.sin((bomb.fuse / BOMB_PULSE_TICKS) * Math.PI * 2)
+}
+
+/**
+ * La taille d'une flamme à cet instant : 1 à l'explosion, puis elle rétrécit régulièrement
+ * jusqu'à `FLAME_MIN_SCALE` à mesure qu'elle s'éteint. Comme pour la bombe, tout vient de l'état
+ * de la partie (les pas qu'il lui reste), jamais d'une horloge.
+ */
+function flameScale(flame: Flame): number {
+  return FLAME_MIN_SCALE + (1 - FLAME_MIN_SCALE) * (flame.ticksLeft / FLAME_TICKS)
 }
 
 /**
@@ -280,6 +304,24 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
   )
   scene.add(bombs)
 
+  // --- Les flammes ---
+
+  // Une flamme est un pavé bas, posé sur le sol, une par case qui brûle. Ce sont des copies
+  // changeantes, comme les bombes.
+  //
+  // Sa matière n'est pas « mate » comme les autres. Une matière mate renvoie la lumière qu'elle
+  // reçoit : sa couleur à l'écran dépend des lumières et de l'orientation de chaque face. Une
+  // flamme ne reçoit pas la lumière, elle en produit. `MeshBasicMaterial` ignore les lumières et
+  // montre sa couleur telle quelle, la même sur toutes les faces : la flamme a l'air de briller.
+  // (Elle n'éclaire pas pour autant ce qui l'entoure : il faudrait une vraie lumière par flamme.)
+  const flameGeometry = track(new BoxGeometry(FLAME_SIDE, FLAME_HEIGHT, FLAME_SIDE))
+  flameGeometry.translate(0, FLAME_HEIGHT / 2, 0)
+  const flameMaterial = track(new MeshBasicMaterial({ color: FLAME_COLOR }))
+  const flames = track(
+    createDynamicInstances(flameGeometry, flameMaterial, arena.width * arena.height),
+  )
+  scene.add(flames)
+
   // --- Les lumières ---
 
   // Deux lumières, et aucune ombre portée : une d'ambiance pour qu'aucune face ne soit noire,
@@ -335,6 +377,7 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
     draw(currentState, previous, fraction) {
       placePlayers(currentState.players, previous, fraction)
       placeInstances(bombs, currentState.bombs, bombScale)
+      placeInstances(flames, currentState.flames, flameScale)
       renderer.render(scene, camera)
     },
 
