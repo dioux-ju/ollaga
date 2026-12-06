@@ -167,6 +167,10 @@ Autres choix de construction comparés :
 - Des **blocs cassables** tirés au hasard sur les cases restantes, sauf autour
   des points de départ : chaque départ garde libres sa case et ses deux cases
   voisines, de quoi poser une première bombe et se mettre à l'abri.
+- Le **nombre de blocs est exact** : 75 % de ces cases (section 5.7), arrondi,
+  soit 76 sur la grille classique ; le hasard ne choisit que leur place. Ce
+  n'est pas « chaque case a 75 % de chances », qui donnerait des terrains plus
+  ou moins fournis d'une partie à l'autre. **[Claude]**
 - Quatre points de départ, un par coin. La place 1 est en haut à gauche, la 2
   en bas à droite, la 3 en haut à droite, la 4 en bas à gauche : à deux, les
   joueurs sont en diagonale. **[Claude]**
@@ -191,17 +195,34 @@ Autres choix de construction comparés :
 ### 5.3 Les bombes
 
 - On pose une bombe sur la case où l'on se trouve, s'il n'y en a pas déjà une
-  et si l'on n'a pas atteint son nombre maximal de bombes posées.
+  et si l'on n'a pas atteint son nombre maximal de bombes posées. « La case où
+  l'on se trouve » est celle où se trouve le centre du joueur. **[Claude]**
 - Elle explose seule après un délai (la mèche).
 - **L'explosion part en croix**, sur la portée du poseur dans chaque direction.
   Un pilier ou le mur l'arrête. Un bloc cassable l'arrête aussi, et il est
   détruit.
+  - La portée d'une bombe est celle de son poseur au moment de la pose : un
+    bonus ramassé ensuite ne l'allonge pas. **[Claude]**
+  - Un bloc détruit disparaît tout de suite, et sa case brûle comme les
+    autres : on ne peut pas s'y engouffrer sans mourir. Un bloc arrête toutes
+    les explosions du même instant : deux bombes qui explosent ensemble ne
+    percent pas deux blocs à la suite. **[Claude]**
 - Les flammes restent visibles et mortelles un court instant.
 - **Réaction en chaîne** : une bombe touchée par une flamme explose aussitôt.
+  Elle n'arrête pas la flamme, qui la traverse et continue. **[Claude]**
 - **Une bombe est un obstacle.** Celui qui se trouve sur la case au moment de
   la pose peut en sortir ; dès qu'il en est sorti, elle le bloque comme les
   autres. On peut donc enfermer quelqu'un, ou s'enfermer soi-même.
+  - Précisément : une bombe ne gêne pas un joueur qui la chevauche, c'est-à-dire
+    qui est à moins d'une case de son centre ; pour tous les autres, sa case est
+    fermée comme un pilier. Le poseur est sorti quand il a atteint le centre
+    d'une case voisine. Conséquence : un autre joueur qui était à cheval sur la
+    case au moment de la pose peut lui aussi la traverser. **[Claude]**
 - **Une flamme élimine tout joueur qu'elle touche**, y compris le poseur.
+  Elle le touche quand elle brûle sur la case où se trouve son centre : un
+  joueur à cheval sur deux cases est épargné tant que son centre n'est pas dans
+  la case en feu. C'est le réglage généreux du genre, à juger à l'essai.
+  **[Claude]**
 
 ### 5.4 Les bonus
 
@@ -380,7 +401,9 @@ présentée à l'auteur le 2026-12-03 et non contestée. **[Claude]**
 ### 6.5 Commandes
 
 - Se déplacer : flèches, ou ZQSD (position physique des touches).
-- Poser une bombe : Espace.
+- Poser une bombe : Espace. Une pression, une bombe : tenir la touche n'en pose
+  pas d'autres, et une pression faite quand on ne peut pas poser est perdue.
+  **[Claude]**
 - Échap : menu (l'hôte peut ramener tout le monde au salon ; un invité peut
   quitter la salle).
 - Manette : plus tard, avec l'interface que les navigateurs fournissent déjà.
@@ -651,6 +674,13 @@ Tout ce qui suit a été rempli par Claude, pas décidé par l'auteur.
    encore debout gagnent.
 9 ter. Ce que savent faire les bots (section 6.4) : fuir, avancer vers un
    bloc, poser une bombe et s'abriter ; ils ne chassent pas.
+9 quater. Les précisions de l'étape 3, acceptées avec son plan le 5 décembre
+   2026 et à juger à l'essai : un nombre de blocs exact (5.1) ; la case d'un
+   joueur est celle de son centre, pour poser comme pour être touché par une
+   flamme ; une bombe laisse passer qui la chevauche ; la portée d'une bombe
+   est fixée à la pose ; une flamme traverse une bombe ; un bloc détruit
+   disparaît tout de suite et arrête toutes les explosions du même instant
+   (5.3) ; une pression d'Espace, une bombe (6.5).
 
 **Salle**
 

@@ -20,7 +20,7 @@ describe('createMatch', () => {
 describe('advance', () => {
   it('fait courir le joueur à 3,5 cases par seconde', () => {
     const state = createMatch({ ...classic, slots: [1] })
-    for (let i = 0; i < 60; i++) advance(state, [{ direction: 'right' }])
+    for (let i = 0; i < 60; i++) advance(state, [{ direction: 'right', bomb: false }])
     expect(state.tick).toBe(60)
     expect(state.players[0]).toMatchObject({ y: 0, facing: 'right' })
     expect(state.players[0]?.x).toBeCloseTo(3.5, 6)
@@ -28,13 +28,13 @@ describe('advance', () => {
 
   it("l'arrête au bout du couloir", () => {
     const state = createMatch({ ...classic, slots: [1] })
-    for (let i = 0; i < 300; i++) advance(state, [{ direction: 'right' }])
+    for (let i = 0; i < 300; i++) advance(state, [{ direction: 'right', bomb: false }])
     expect(state.players[0]?.x).toBe(12)
   })
 
   it('laisse immobile un joueur sans commande, mais compte le pas', () => {
     const state = createMatch({ ...classic, slots: [1] })
-    advance(state, [{ direction: null }])
+    advance(state, [{ direction: null, bomb: false }])
     advance(state, [])
     expect(state.tick).toBe(2)
     expect(state.players[0]).toEqual({ slot: 1, x: 0, y: 0, facing: 'down' })
@@ -42,13 +42,17 @@ describe('advance', () => {
 
   it('tourne le joueur vers un obstacle sans le déplacer', () => {
     const state = createMatch({ ...classic, slots: [1] })
-    advance(state, [{ direction: 'up' }])
+    advance(state, [{ direction: 'up', bomb: false }])
     expect(state.players[0]).toEqual({ slot: 1, x: 0, y: 0, facing: 'up' })
   })
 
   it('donne à chaque joueur sa propre commande', () => {
     const state = createMatch({ ...classic, slots: [1, 2] })
-    for (let i = 0; i < 60; i++) advance(state, [{ direction: 'right' }, { direction: 'left' }])
+    for (let i = 0; i < 60; i++)
+      advance(state, [
+        { direction: 'right', bomb: false },
+        { direction: 'left', bomb: false },
+      ])
     expect(state.players[0]?.x).toBeCloseTo(3.5, 6)
     expect(state.players[1]?.x).toBeCloseTo(8.5, 6)
   })
@@ -62,7 +66,7 @@ describe('advance', () => {
   ]
   function play(state: MatchState): void {
     for (const [ticks, direction] of SEQUENCE) {
-      for (let i = 0; i < ticks; i++) advance(state, [{ direction }])
+      for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: false }])
     }
   }
 

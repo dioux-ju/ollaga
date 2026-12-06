@@ -93,7 +93,7 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
         paused = value
       },
       advance(ticks, direction = null) {
-        for (let i = 0; i < ticks; i++) advance(state, [{ direction }])
+        for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: false }])
         // La position d'avant rejoint la position actuelle : la prochaine image montre
         // exactement l'état, sans glissement entre deux positions.
         savePositions()

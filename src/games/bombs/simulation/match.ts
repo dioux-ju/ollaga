@@ -18,9 +18,12 @@ export interface Player {
   facing: Direction
 }
 
-/** Ce qu'un joueur demande pour un pas : une direction, ou rien. */
+/** Ce qu'un joueur demande pour un pas. */
 export interface Command {
+  /** La direction où il veut aller, ou rien. */
   direction: Direction | null
+  /** Vrai s'il demande à poser une bombe pendant ce pas. */
+  bomb: boolean
 }
 
 /** Tout ce qu'il faut pour décrire une partie à un instant donné. */

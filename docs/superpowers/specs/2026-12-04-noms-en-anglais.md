@@ -51,6 +51,30 @@ que le code appelle `match`.
 | réglages                | `settings`        |                                                                                                  |
 | largeur / hauteur       | `width` / `height` |                                                                                                 |
 | haut / bas / gauche / droite | `up` / `down` / `left` / `right` |                                                                              |
+| bombe                   | `bomb`            |                                                                                                  |
+| mèche                   | `fuse`            | Le délai avant l'explosion : `Bomb.fuse`, `FUSE_DURATION`, `FUSE_TICKS`.                         |
+| poser (une bombe)       | `place`           | `placeBomb`.                                                                                     |
+| poseur                  | `owner`           | Le joueur à qui est la bombe : `Bomb.owner`.                                                     |
+| nombre de bombes à la fois | `bomb capacity` | `Player.bombCapacity`, `STARTING_BOMB_CAPACITY`.                                                |
+| portée                  | `range`           | Le nombre de cases que l'explosion parcourt dans chaque direction.                               |
+| de départ (une valeur)  | `starting`        | `STARTING_RANGE`. Ce n'est pas le départ d'une place (`spawn point`).                            |
+| explosion / exploser    | `blast` / `explode` | `blast.ts`, `explodeBombs`.                                                                    |
+| flamme                  | `flame`           |                                                                                                  |
+| pas restants (d'une flamme) | `ticks left`  | `Flame.ticksLeft`.                                                                               |
+| bloc (cassable)         | `block`           | La case `BLOCK`.                                                                                 |
+| densité (de blocs)      | `density`         | `BLOCK_DENSITY`. Ce n'est pas la densité de pixels (`pixel ratio`).                              |
+| zone de départ          | `spawn zone`      | La case du départ et ses deux voisines : `isInSpawnZone`.                                        |
+| en vie                  | `alive`           | `Player.alive`.                                                                                  |
+| éliminer                | `eliminate`       | `eliminatePlayers`.                                                                              |
+| hasard, tirage          | `random`          | `random.ts`, `createRandom`, `randomInt`.                                                        |
+| graine (du hasard)      | `seed`            | Le nombre qui détermine tout le tirage.                                                          |
+
+De « bombe » à « graine » : les mots de l'étape 3 (bombes, explosions, blocs), confirmés dans
+son plan.
+
+Dans le texte de débogage (`describeState`), chaque case est un signe : `.` vide, `#` pilier,
+`+` bloc, `o` bombe, `*` flamme, et le chiffre de sa place pour un joueur en vie. Quand plusieurs
+choses sont sur la même case, on voit dans l'ordre : le joueur, la bombe, la flamme, la case.
 
 ### Les mots de la technique
 
@@ -71,6 +95,7 @@ que le code appelle `match`.
 | rapport (largeur/hauteur) | `aspect`      | _Aspect ratio_ ; c'est aussi le nom du champ dans Three.js.                                |
 | densité (de pixels)    | `pixel ratio`    | Le nom que lui donnent le navigateur et Three.js.                                          |
 | copies (d'une forme)   | `instances`      | Dessiner plusieurs copies en un seul ordre s'appelle l'_instancing_.                       |
+| copies changeantes     | `dynamic instances` | Leur nombre et leur place changent d'une image à l'autre : `createDynamicInstances`.    |
 | forme / matière        | `geometry` / `material` | Les noms de Three.js.                                                               |
 | pion                   | `pawn`           | La figurine qui représente un joueur à l'écran.                                            |
 | sol / dalle            | `floor` / `floor tile` |                                                                                      |
@@ -79,6 +104,7 @@ que le code appelle `match`.
 | avant (positions)      | `previous`       | Les positions au tick précédent, pour le lissage.                                          |
 | crochet (de vérification) | `hook`        |                                                                                            |
 | démarrer / arrêter     | `start` / `stop` |                                                                                            |
+| relancer (la partie)   | `restart`        | `GameHook.restart`.                                                                        |
 | créer / lire / dessiner | `create` / `read` / `draw` |                                                                                 |
 
 ### Les mots de l'application
@@ -421,20 +447,17 @@ suit sa déclaration. Les gabarits Vue et le CSS, peu nombreux, sont repris à l
 
 ## 10. Les mots à venir (indicatif)
 
-Pour les prochaines étapes. Chacun sera confirmé dans le plan de l'étape concernée.
+Pour les prochaines étapes. Chacun sera confirmé dans le plan de l'étape concernée. Ceux de
+l'étape 3 (bombe, explosion, flamme, bloc, portée, graine) l'ont été : ils sont passés en
+section 2.
 
 | Français                | Anglais             |
 | ----------------------- | ------------------- |
-| bombe                   | `bomb`              |
-| explosion / flamme      | `blast` / `flame`   |
-| bloc (cassable)         | `block`             |
 | bonus                   | `power-up`          |
-| portée                  | `range`             |
 | salle / salon           | `room` / `lobby`    |
 | hôte / invité           | `host` / `guest`    |
 | réseau                  | `network`           |
 | ambiance                | `theme`             |
 | donjon                  | `dungeon`           |
-| graine (du hasard)      | `seed`              |
 | jeton                   | `token`             |
 | victoire / défaite      | `win` / `loss`      |
