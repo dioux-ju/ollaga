@@ -11,9 +11,11 @@ describe('createMatch', () => {
     const state = createMatch({ ...classic, slots: [1, 2] })
     expect(state.tick).toBe(0)
     expect(state.players).toEqual([
-      { slot: 1, x: 0, y: 0, facing: 'down' },
-      { slot: 2, x: 12, y: 10, facing: 'down' },
+      { slot: 1, x: 0, y: 0, facing: 'down', bombCapacity: 1, range: 2 },
+      { slot: 2, x: 12, y: 10, facing: 'down', bombCapacity: 1, range: 2 },
     ])
+    // Aucune bombe n'est posée au début.
+    expect(state.bombs).toEqual([])
   })
 })
 
@@ -37,13 +39,13 @@ describe('advance', () => {
     advance(state, [{ direction: null, bomb: false }])
     advance(state, [])
     expect(state.tick).toBe(2)
-    expect(state.players[0]).toEqual({ slot: 1, x: 0, y: 0, facing: 'down' })
+    expect(state.players[0]).toMatchObject({ slot: 1, x: 0, y: 0, facing: 'down' })
   })
 
   it('tourne le joueur vers un obstacle sans le déplacer', () => {
     const state = createMatch({ ...classic, slots: [1] })
     advance(state, [{ direction: 'up', bomb: false }])
-    expect(state.players[0]).toEqual({ slot: 1, x: 0, y: 0, facing: 'up' })
+    expect(state.players[0]).toMatchObject({ slot: 1, x: 0, y: 0, facing: 'up' })
   })
 
   it('donne à chaque joueur sa propre commande', () => {
@@ -100,6 +102,24 @@ describe('describeState', () => {
         '.#.#.',
         '.....',
         'player 1: x=0.00 y=0.00 facing=down',
+      ].join('\n'),
+    )
+  })
+
+  it('dessine une bombe et la décrit', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1] })
+    advance(state, [{ direction: null, bomb: true }])
+    for (let i = 0; i < 20; i++) advance(state, [{ direction: 'right', bomb: false }])
+    expect(describeState(state)).toBe(
+      [
+        'tick 21',
+        'o1...',
+        '.#.#.',
+        '.....',
+        '.#.#.',
+        '.....',
+        'player 1: x=1.17 y=0.00 facing=right',
+        'bomb 1: x=0 y=0 range=2 fuse=130',
       ].join('\n'),
     )
   })

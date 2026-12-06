@@ -31,8 +31,11 @@ export interface GameHook {
   state(): string
   /** Fige ou relance le temps. */
   pause(paused: boolean): void
-  /** Joue `ticks` pas d'un coup, avec cette direction tenue (ou aucune). */
-  advance(ticks: number, direction?: Direction | null): void
+  /**
+   * Joue `ticks` pas d'un coup, avec cette direction tenue (ou aucune). Avec `bomb`, une bombe
+   * est demandée au premier pas, comme une pression d'Espace.
+   */
+  advance(ticks: number, direction?: Direction | null, bomb?: boolean): void
 }
 
 /**
@@ -92,8 +95,8 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
       pause(value) {
         paused = value
       },
-      advance(ticks, direction = null) {
-        for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: false }])
+      advance(ticks, direction = null, bomb = false) {
+        for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: bomb && i === 0 }])
         // La position d'avant rejoint la position actuelle : la prochaine image montre
         // exactement l'état, sans glissement entre deux positions.
         savePositions()

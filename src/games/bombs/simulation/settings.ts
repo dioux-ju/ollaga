@@ -22,6 +22,21 @@ export const BASE_SPEED = 3.5
  */
 export const CORNER_TOLERANCE = 0.75
 
+/** Nombre de bombes qu'un joueur peut avoir posées en même temps, au départ. */
+export const STARTING_BOMB_CAPACITY = 1
+
+/** Portée d'une explosion au départ : le nombre de cases parcourues dans chaque direction. */
+export const STARTING_RANGE = 2
+
+/** Durée de la mèche, en secondes : le temps entre la pose d'une bombe et son explosion. */
+export const FUSE_DURATION = 2.5
+
+/**
+ * La même durée, en pas de simulation (150). La partie ne connaît pas les secondes : elle
+ * compte des pas.
+ */
+export const FUSE_TICKS = Math.round(FUSE_DURATION * TICKS_PER_SECOND)
+
 /** Les tailles de grille proposées, en cases jouables. Toujours impaires : voir arena.ts. */
 export const GRID_SIZES = {
   small: { width: 11, height: 9 },

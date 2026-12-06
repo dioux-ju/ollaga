@@ -136,4 +136,22 @@ describe('startLocalGame', () => {
     // est dessiné là où il est.
     expect(previous?.[0]?.x).toBeCloseTo(10 * ONE_TICK, 6)
   })
+
+  it("une frappe brève d'Espace pose une bombe sous le joueur", () => {
+    game = startLocalGame(canvas)
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })) // relâchée avant le premier pas
+    nextFrame(1000)
+    nextFrame(1040) // deux pas
+
+    const [state] = draw.mock.lastCall ?? []
+    expect(state?.bombs).toHaveLength(1)
+    expect(state?.bombs[0]).toMatchObject({ x: 0, y: 0, owner: 1 })
+  })
+
+  it("le crochet demande une bombe au premier pas de l'avance", () => {
+    game = startLocalGame(canvas)
+    window.__ollaga?.game?.advance(3, null, true)
+    expect(window.__ollaga?.game?.state()).toContain('bomb 1: x=0 y=0 range=2 fuse=148')
+  })
 })
