@@ -1,8 +1,22 @@
-// Tests du terrain : la grille, ses piliers, son mur d'enceinte et les quatre départs.
+// Tests du terrain : la grille, ses piliers, son mur d'enceinte, les quatre départs, et le
+// tirage des blocs cassables.
 import { describe, expect, it } from 'vitest'
 
 import { GRID_SIZES } from '../settings'
-import { WALL, BLOCK, PILLAR, EMPTY, tileAt, createArena, spawnPoint, isWalkable } from '../arena'
+import { createRandom } from '../random'
+import {
+  WALL,
+  BLOCK,
+  PILLAR,
+  EMPTY,
+  tileAt,
+  createArena,
+  spawnPoint,
+  isWalkable,
+  isInSpawnZone,
+  addBlocks,
+  type Arena,
+} from '../arena'
 
 describe('createArena', () => {
   it('range une case par emplacement de la grille', () => {
@@ -75,5 +89,88 @@ describe('spawnPoint', () => {
     expect(spawnPoint(arena, 2)).toEqual({ x: 12, y: 10 })
     expect(spawnPoint(arena, 3)).toEqual({ x: 12, y: 0 })
     expect(spawnPoint(arena, 4)).toEqual({ x: 0, y: 10 })
+  })
+})
+
+describe('isInSpawnZone', () => {
+  const arena = createArena(13, 11)
+
+  it('couvre chaque départ et ses deux cases voisines', () => {
+    for (const [x, y] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [12, 0],
+      [11, 0],
+      [12, 1],
+      [0, 10],
+      [1, 10],
+      [0, 9],
+      [12, 10],
+      [11, 10],
+      [12, 9],
+    ] as const) {
+      expect(isInSpawnZone(arena, x, y)).toBe(true)
+    }
+  })
+
+  it("s'arrête là", () => {
+    for (const [x, y] of [
+      [2, 0],
+      [0, 2],
+      [1, 1],
+      [6, 5],
+      [10, 10],
+    ] as const) {
+      expect(isInSpawnZone(arena, x, y)).toBe(false)
+    }
+  })
+})
+
+describe('addBlocks', () => {
+  /** Le nombre de blocs posés sur un terrain. */
+  const blocksOf = (arena: Arena): number => arena.tiles.filter((tile) => tile === BLOCK).length
+
+  /** Un terrain classique dont les blocs sont tirés avec cette graine. */
+  const drawn = (seed: number, density?: number): Arena => {
+    const arena = createArena(13, 11)
+    addBlocks(arena, createRandom(seed), density)
+    return arena
+  }
+
+  it.each([
+    ['small', 50],
+    ['classic', 76],
+    ['large', 106],
+  ] as const)('grille %s : %i blocs', (size, expected) => {
+    const { width, height } = GRID_SIZES[size]
+    const arena = createArena(width, height)
+    addBlocks(arena, createRandom(1))
+    expect(blocksOf(arena)).toBe(expected)
+  })
+
+  it('ne touche ni aux piliers ni aux zones de départ, quelle que soit la graine', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const arena = drawn(seed)
+      expect(arena.tiles.filter((tile) => tile === PILLAR)).toHaveLength(30)
+      // Les douze cases des quatre zones de départ : toutes sont restées vides.
+      const inSpawnZones = arena.tiles.filter((_, index) =>
+        isInSpawnZone(arena, index % arena.width, Math.floor(index / arena.width)),
+      )
+      expect(inSpawnZones).toEqual(Array.from({ length: 12 }, () => EMPTY))
+    }
+  })
+
+  it('même graine, même terrain', () => {
+    expect(drawn(42).tiles).toEqual(drawn(42).tiles)
+  })
+
+  it('une autre graine donne un autre terrain', () => {
+    expect(drawn(43).tiles).not.toEqual(drawn(42).tiles)
+  })
+
+  it("suit la densité qu'on lui donne", () => {
+    expect(blocksOf(drawn(1, 0))).toBe(0)
+    expect(blocksOf(drawn(1, 1))).toBe(101) // toutes les cases éligibles
   })
 })

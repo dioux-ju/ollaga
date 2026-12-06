@@ -64,6 +64,7 @@ que le code appelle `match`.
 | bloc (cassable)         | `block`           | La case `BLOCK`.                                                                                 |
 | densité (de blocs)      | `density`         | `BLOCK_DENSITY`. Ce n'est pas la densité de pixels (`pixel ratio`).                              |
 | zone de départ          | `spawn zone`      | La case du départ et ses deux voisines : `isInSpawnZone`.                                        |
+| éligible (une case)     | `eligible`        | Une case vide hors zone de départ : un bloc peut y être posé.                                    |
 | en vie                  | `alive`           | `Player.alive`.                                                                                  |
 | éliminer                | `eliminate`       | `eliminatePlayers`.                                                                              |
 | hasard, tirage          | `random`          | `random.ts`, `createRandom`, `randomInt`.                                                        |

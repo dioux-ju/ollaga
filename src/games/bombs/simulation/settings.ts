@@ -43,6 +43,12 @@ export const FLAME_DURATION = 0.5
 /** La même durée, en pas de simulation (30). */
 export const FLAME_TICKS = Math.round(FLAME_DURATION * TICKS_PER_SECOND)
 
+/**
+ * Densité des blocs cassables : la part des cases éligibles (vides, hors zones de départ) qui
+ * reçoivent un bloc au début de la partie. 0,75 : trois cases sur quatre.
+ */
+export const BLOCK_DENSITY = 0.75
+
 /** Les tailles de grille proposées, en cases jouables. Toujours impaires : voir arena.ts. */
 export const GRID_SIZES = {
   small: { width: 11, height: 9 },

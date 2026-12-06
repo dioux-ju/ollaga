@@ -69,7 +69,7 @@ export default defineConfigWithVueTs(
         {
           object: 'Math',
           property: 'random',
-          message: 'Le hasard passera par une graine (étape 3).',
+          message: 'Le hasard passe par une graine : voir simulation/random.ts.',
         },
       ],
     },
