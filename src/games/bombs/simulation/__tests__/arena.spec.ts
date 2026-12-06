@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { GRID_SIZES } from '../settings'
-import { WALL, PILLAR, EMPTY, tileAt, createArena, spawnPoint, isWalkable } from '../arena'
+import { WALL, BLOCK, PILLAR, EMPTY, tileAt, createArena, spawnPoint, isWalkable } from '../arena'
 
 describe('createArena', () => {
   it('range une case par emplacement de la grille', () => {
@@ -58,6 +58,13 @@ describe('tileAt et isWalkable', () => {
   it('ne laissent passer que les cases vides', () => {
     expect(isWalkable(arena, 0, 0)).toBe(true)
     expect(isWalkable(arena, 1, 1)).toBe(false)
+  })
+
+  it("un bloc n'est pas une case libre", () => {
+    const withBlock = createArena(13, 11)
+    withBlock.tiles[2] = BLOCK // la case (2, 0)
+    expect(tileAt(withBlock, 2, 0)).toBe(BLOCK)
+    expect(isWalkable(withBlock, 2, 0)).toBe(false)
   })
 })
 

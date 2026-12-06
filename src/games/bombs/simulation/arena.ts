@@ -13,9 +13,11 @@ export const EMPTY = 0
 export const WALL = 1
 /** Un pilier incassable. */
 export const PILLAR = 2
+/** Un bloc cassable : il arrête une explosion, qui le détruit. */
+export const BLOCK = 3
 
 /** Le contenu d'une case. Des nombres plutôt que des mots : l'état voyagera sur le réseau. */
-export type Tile = typeof EMPTY | typeof WALL | typeof PILLAR
+export type Tile = typeof EMPTY | typeof WALL | typeof PILLAR | typeof BLOCK
 
 /** La place d'un joueur dans la salle : elle fixe son coin de départ et la couleur du casque. */
 export type Slot = 1 | 2 | 3 | 4

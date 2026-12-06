@@ -1,6 +1,7 @@
 // Tests de l'état de la partie : la créer, la faire avancer d'un pas, la décrire en texte.
 import { describe, expect, it } from 'vitest'
 
+import { BLOCK } from '../arena'
 import { type Direction } from '../movement'
 import { advance, createMatch, describeState, type MatchState } from '../match'
 
@@ -14,8 +15,9 @@ describe('createMatch', () => {
       { slot: 1, x: 0, y: 0, facing: 'down', bombCapacity: 1, range: 2 },
       { slot: 2, x: 12, y: 10, facing: 'down', bombCapacity: 1, range: 2 },
     ])
-    // Aucune bombe n'est posée au début.
+    // Aucune bombe n'est posée au début, et rien ne brûle.
     expect(state.bombs).toEqual([])
+    expect(state.flames).toEqual([])
   })
 })
 
@@ -68,14 +70,17 @@ describe('advance', () => {
     expect(state.bombs).toHaveLength(1) // la bombe est toujours là
   })
 
-  // Une suite de 100 commandes : 30 pas à droite, 20 en bas, 40 à gauche, 10 sans rien.
+  // Une suite de 161 commandes : une bombe au premier pas, puis 30 pas à droite, 20 en bas,
+  // 40 à gauche et 70 sans rien. La bombe explose au pas 151 : à la fin, ses flammes brûlent
+  // encore. Bombes et flammes font ainsi, elles aussi, l'aller-retour en JSON.
   const SEQUENCE: Array<[number, Direction | null]> = [
     [30, 'right'],
     [20, 'down'],
     [40, 'left'],
-    [10, null],
+    [70, null],
   ]
   function play(state: MatchState): void {
+    advance(state, [{ direction: null, bomb: true }])
     for (const [ticks, direction] of SEQUENCE) {
       for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: false }])
     }
@@ -131,5 +136,14 @@ describe('describeState', () => {
         'bomb 1: x=0 y=0 range=2 fuse=130',
       ].join('\n'),
     )
+  })
+
+  it('dessine les blocs et les flammes', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1] })
+    state.arena.tiles[2] = BLOCK // la case (2, 0)
+    state.flames.push({ x: 0, y: 2, ticksLeft: 30 })
+    const lines = describeState(state).split('\n')
+    expect(lines[1]).toBe('1.+..')
+    expect(lines[3]).toBe('*....')
   })
 })

@@ -5,8 +5,18 @@
 // gardé ailleurs. Il n'est jamais réactif : Vue n'a pas à le surveiller 60 fois par seconde.
 import { move, type Direction } from './movement'
 import { TICK_DURATION, BASE_SPEED, STARTING_BOMB_CAPACITY, STARTING_RANGE } from './settings'
-import { PILLAR, tileAt, createArena, spawnPoint, type Slot, type Arena } from './arena'
+import {
+  BLOCK,
+  PILLAR,
+  tileAt,
+  createArena,
+  spawnPoint,
+  type Tile,
+  type Slot,
+  type Arena,
+} from './arena'
 import { bombAt, burnFuses, placeBomb, type Bomb } from './bombs'
+import { ageFlames, explodeBombs, flameAt, type Flame } from './blast'
 
 /** Un joueur dans la partie. */
 export interface Player {
@@ -39,6 +49,8 @@ export interface MatchState {
   players: Player[]
   /** Les bombes posées qui n'ont pas encore explosé, dans l'ordre de pose. */
   bombs: Bomb[]
+  /** Les cases qui brûlent : une flamme par case, au plus. */
+  flames: Flame[]
 }
 
 /** Distance que parcourt un joueur en un pas, en cases. */
@@ -62,7 +74,7 @@ export function createMatch(options: { width: number; height: number; slots: Slo
       range: STARTING_RANGE,
     }
   })
-  return { tick: 0, arena, players, bombs: [] }
+  return { tick: 0, arena, players, bombs: [], flames: [] }
 }
 
 /**
@@ -70,17 +82,21 @@ export function createMatch(options: { width: number; height: number; slots: Slo
  * partie 60 fois par seconde.
  *
  * Un pas se joue toujours dans le même ordre, écrit ci-dessous comme une table des matières.
- * Cet ordre fixe la durée exacte de la mèche : une bombe posée au pas T disparaît au pas T + 150.
+ * Cet ordre fixe les durées exactes : une bombe posée au pas T explose au pas T + 150, et ses
+ * flammes brûlent pendant 30 pas, celui de l'explosion compris.
  *
  * @param state la partie à faire avancer
  * @param commands la commande de chaque joueur, dans l'ordre de `state.players` ; une commande
  *   absente vaut « rien »
  */
 export function advance(state: MatchState, commands: ReadonlyArray<Command>): void {
-  // 1. Les mèches raccourcissent.
+  // 1. Les flammes vieillissent ; celles qui s'éteignent disparaissent.
+  ageFlames(state)
+
+  // 2. Les mèches raccourcissent.
   burnFuses(state.bombs)
 
-  // 2. Chaque joueur se tourne, se déplace, puis pose sa bombe s'il l'a demandé. Une bombe
+  // 3. Chaque joueur se tourne, se déplace, puis pose sa bombe s'il l'a demandé. Une bombe
   //    posée pendant ce pas garde sa mèche entière : elle ne raccourcira qu'au pas suivant.
   state.players.forEach((player, index) => {
     const command = commands[index]
@@ -98,14 +114,10 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
     if (command?.bomb) placeBomb(state, player)
   })
 
-  // 3. Provisoire : une bombe dont la mèche est finie disparaît. L'explosion prendra sa place.
-  //    On parcourt la liste à l'envers : retirer un élément ne décale pas ceux qui restent à voir.
-  for (let i = state.bombs.length - 1; i >= 0; i--) {
-    const bomb = state.bombs[i]
-    if (bomb !== undefined && bomb.fuse <= 0) state.bombs.splice(i, 1)
-  }
+  // 4. Les bombes dont la mèche est finie explosent (voir blast.ts).
+  explodeBombs(state)
 
-  // 4. Le compteur de pas avance.
+  // 5. Le compteur de pas avance.
   state.tick += 1
 }
 
@@ -113,12 +125,13 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
  * Décrit la partie en texte, pour les tests et pour le débogage dans le navigateur.
  *
  * Première ligne : le numéro du pas. Puis la grille, une ligne par rangée : `.` pour une case
- * libre, `#` pour un pilier, `o` pour une bombe, le numéro de sa place là où se tient un joueur.
- * Quand un joueur et une bombe sont sur la même case, on voit le joueur. Puis une ligne par
- * joueur, avec sa position exacte, et une ligne par bombe (le chiffre est la place du poseur).
+ * libre, `#` pour un pilier, `+` pour un bloc, `o` pour une bombe, `*` pour une flamme, le numéro
+ * de sa place là où se tient un joueur. Quand plusieurs choses sont sur la même case, on en voit
+ * une seule, dans cet ordre : le joueur, la bombe, la flamme, la case. Puis une ligne par joueur,
+ * avec sa position exacte, et une ligne par bombe (le chiffre est la place du poseur).
  */
 export function describeState(state: MatchState): string {
-  const { arena, players, bombs } = state
+  const { arena, players, bombs, flames } = state
   const lines = [`tick ${state.tick}`]
 
   for (let y = 0; y < arena.height; y++) {
@@ -127,7 +140,8 @@ export function describeState(state: MatchState): string {
       const player = players.find((p) => Math.round(p.x) === x && Math.round(p.y) === y)
       if (player) row += player.slot
       else if (bombAt(bombs, x, y)) row += 'o'
-      else row += tileAt(arena, x, y) === PILLAR ? '#' : '.'
+      else if (flameAt(flames, x, y)) row += '*'
+      else row += tileSymbol(tileAt(arena, x, y))
     }
     lines.push(row)
   }
@@ -143,4 +157,11 @@ export function describeState(state: MatchState): string {
   }
 
   return lines.join('\n')
+}
+
+/** Le caractère qui représente une case dans le texte de débogage. */
+function tileSymbol(tile: Tile): string {
+  if (tile === PILLAR) return '#'
+  if (tile === BLOCK) return '+'
+  return '.'
 }

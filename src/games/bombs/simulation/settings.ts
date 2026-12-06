@@ -37,6 +37,12 @@ export const FUSE_DURATION = 2.5
  */
 export const FUSE_TICKS = Math.round(FUSE_DURATION * TICKS_PER_SECOND)
 
+/** Durée d'une flamme, en secondes : le temps pendant lequel elle reste visible et mortelle. */
+export const FLAME_DURATION = 0.5
+
+/** La même durée, en pas de simulation (30). */
+export const FLAME_TICKS = Math.round(FLAME_DURATION * TICKS_PER_SECOND)
+
 /** Les tailles de grille proposées, en cases jouables. Toujours impaires : voir arena.ts. */
 export const GRID_SIZES = {
   small: { width: 11, height: 9 },

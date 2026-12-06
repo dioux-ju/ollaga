@@ -1,0 +1,150 @@
+// Tests de l'explosion : la croix de flammes, ce qui l'arrête, les blocs qu'elle détruit, et sa
+// place dans un pas de la partie.
+//
+// Terrain d'essai de 7 × 7 cases. Le seul joueur est à la place 2, dans le coin bas droit, loin
+// des explosions :
+//
+//      x  0 1 2 3 4 5 6
+//    y 0  . . . . . . .
+//      1  . # . # . # .
+//      2  . . . . . . .
+//      3  . # . # . # .
+//      4  . . . . . . .
+//      5  . # . # . # .
+//      6  . . . . . . 2
+import { describe, expect, it } from 'vitest'
+
+import { type Bomb } from '../bombs'
+import { FLAME_TICKS } from '../settings'
+import { explodeBombs, flameAt } from '../blast'
+import { BLOCK, EMPTY, tileAt, type Tile } from '../arena'
+import { advance, createMatch, describeState, type MatchState } from '../match'
+
+const arena7 = (): MatchState => createMatch({ width: 7, height: 7, slots: [2] })
+
+/** Une bombe prête à exploser (mèche à 0), sauf si on lui en donne une autre. */
+const bomb = (x: number, y: number, range = 2, fuse = 0): Bomb => ({ x, y, owner: 2, range, fuse })
+
+/** Change le contenu d'une case. */
+function setTile(state: MatchState, x: number, y: number, tile: Tile): void {
+  state.arena.tiles[y * state.arena.width + x] = tile
+}
+
+/** La grille dessinée par `describeState`, sans le reste. */
+function grid(state: MatchState): string[] {
+  return describeState(state)
+    .split('\n')
+    .slice(1, 1 + state.arena.height)
+}
+
+describe('explodeBombs', () => {
+  it('part en croix, sur la portée de la bombe', () => {
+    const state = arena7()
+    state.bombs.push(bomb(2, 2))
+    explodeBombs(state)
+    expect(grid(state)).toEqual([
+      '..*....',
+      '.#*#.#.',
+      '*****..',
+      '.#*#.#.',
+      '..*....',
+      '.#.#.#.',
+      '......2',
+    ])
+    expect(state.bombs).toEqual([])
+    expect(state.flames.every((flame) => flame.ticksLeft === FLAME_TICKS)).toBe(true)
+  })
+
+  it("va plus loin avec une portée plus grande, jusqu'au mur", () => {
+    const state = arena7()
+    state.bombs.push(bomb(2, 2, 3))
+    explodeBombs(state)
+    expect(grid(state)).toEqual([
+      '..*....',
+      '.#*#.#.',
+      '******.',
+      '.#*#.#.',
+      '..*....',
+      '.#*#.#.',
+      '......2',
+    ])
+  })
+
+  it("un pilier l'arrête", () => {
+    const state = arena7()
+    state.bombs.push(bomb(1, 0))
+    explodeBombs(state)
+    expect(grid(state).slice(0, 2)).toEqual(['****...', '.#.#.#.'])
+  })
+
+  it("un bloc l'arrête, et il est détruit", () => {
+    const state = arena7()
+    setTile(state, 4, 2, BLOCK)
+    state.bombs.push(bomb(2, 2, 3))
+    explodeBombs(state)
+    expect(tileAt(state.arena, 4, 2)).toBe(EMPTY)
+    expect(flameAt(state.flames, 4, 2)).toBeDefined() // la case du bloc brûle
+    expect(flameAt(state.flames, 5, 2)).toBeUndefined() // rien au-delà
+  })
+
+  it('un bloc protège le bloc qui est derrière lui', () => {
+    const state = arena7()
+    setTile(state, 3, 2, BLOCK)
+    setTile(state, 4, 2, BLOCK)
+    state.bombs.push(bomb(2, 2, 3))
+    explodeBombs(state)
+    expect(tileAt(state.arena, 3, 2)).toBe(EMPTY)
+    expect(tileAt(state.arena, 4, 2)).toBe(BLOCK)
+  })
+
+  it('un bloc arrête toutes les explosions du même pas', () => {
+    const state = arena7()
+    setTile(state, 4, 2, BLOCK)
+    setTile(state, 5, 2, BLOCK)
+    // La première bombe détruit le bloc (4, 2) par le haut ; la seconde y bute quand même.
+    state.bombs.push(bomb(4, 0), bomb(2, 2, 3))
+    explodeBombs(state)
+    expect(tileAt(state.arena, 4, 2)).toBe(EMPTY)
+    expect(tileAt(state.arena, 5, 2)).toBe(BLOCK)
+  })
+
+  it('une case qui brûle déjà repart pour une durée entière, sans flamme en double', () => {
+    const state = arena7()
+    state.flames.push({ x: 2, y: 2, ticksLeft: 5 })
+    state.bombs.push(bomb(2, 0))
+    explodeBombs(state)
+    expect(state.flames.filter((flame) => flame.x === 2 && flame.y === 2)).toEqual([
+      { x: 2, y: 2, ticksLeft: FLAME_TICKS },
+    ])
+  })
+
+  it("laisse tranquille une bombe hors d'atteinte dont la mèche n'est pas finie", () => {
+    const state = arena7()
+    state.bombs.push(bomb(0, 0), bomb(6, 0, 2, 3))
+    explodeBombs(state)
+    expect(state.bombs).toEqual([bomb(6, 0, 2, 3)])
+  })
+})
+
+describe('dans une partie', () => {
+  it("l'explosion arrive exactement 150 pas après la pose", () => {
+    const state = createMatch({ width: 7, height: 7, slots: [1] })
+    advance(state, [{ direction: null, bomb: true }]) // pas 1
+    for (let i = 0; i < 149; i++) advance(state, []) // pas 150
+    expect(state.flames).toEqual([])
+    advance(state, []) // pas 151
+    expect(state.bombs).toEqual([])
+    expect(flameAt(state.flames, 0, 0)).toBeDefined()
+  })
+
+  it("les flammes brûlent 30 pas, puis s'éteignent", () => {
+    const state = arena7()
+    state.bombs.push(bomb(2, 2, 2, 1))
+    advance(state, []) // la mèche tombe à 0 : explosion
+    expect(state.flames).toHaveLength(9)
+    for (let i = 0; i < 29; i++) advance(state, [])
+    expect(state.flames).toHaveLength(9) // trentième pas de flammes
+    advance(state, [])
+    expect(state.flames).toEqual([])
+  })
+})
