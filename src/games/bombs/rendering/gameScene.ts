@@ -279,6 +279,9 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
     players.forEach((player, index) => {
       const pawn = pawns[index]
       if (!pawn) return
+      // Un joueur éliminé n'est plus dessiné. Son pion n'est pas détruit, seulement caché : il
+      // resservira tel quel à la partie suivante.
+      pawn.visible = player.alive
       // Sans position d'avant, le joueur est dessiné là où il est.
       const from = previous[index] ?? player
       pawn.position.set(

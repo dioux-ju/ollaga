@@ -12,8 +12,8 @@ describe('createMatch', () => {
     const state = createMatch({ ...classic, slots: [1, 2] })
     expect(state.tick).toBe(0)
     expect(state.players).toEqual([
-      { slot: 1, x: 0, y: 0, facing: 'down', bombCapacity: 1, range: 2 },
-      { slot: 2, x: 12, y: 10, facing: 'down', bombCapacity: 1, range: 2 },
+      { slot: 1, x: 0, y: 0, facing: 'down', bombCapacity: 1, range: 2, alive: true },
+      { slot: 2, x: 12, y: 10, facing: 'down', bombCapacity: 1, range: 2, alive: true },
     ])
     // Aucune bombe n'est posée au début, et rien ne brûle.
     expect(state.bombs).toEqual([])
@@ -115,7 +115,7 @@ describe('describeState', () => {
         '.....',
         '.#.#.',
         '.....',
-        'player 1: x=0.00 y=0.00 facing=down',
+        'player 1: x=0.00 y=0.00 facing=down alive=true',
       ].join('\n'),
     )
   })
@@ -132,7 +132,7 @@ describe('describeState', () => {
         '.....',
         '.#.#.',
         '.....',
-        'player 1: x=1.17 y=0.00 facing=right',
+        'player 1: x=1.17 y=0.00 facing=right alive=true',
         'bomb 1: x=0 y=0 range=2 fuse=130',
       ].join('\n'),
     )
@@ -145,5 +145,14 @@ describe('describeState', () => {
     const lines = describeState(state).split('\n')
     expect(lines[1]).toBe('1.+..')
     expect(lines[3]).toBe('*....')
+  })
+
+  it('ne dessine plus un joueur éliminé, et le dit sur sa ligne', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1] })
+    const player = state.players[0]
+    if (player) player.alive = false
+    const lines = describeState(state).split('\n')
+    expect(lines[1]).toBe('.....')
+    expect(lines[6]).toBe('player 1: x=0.00 y=0.00 facing=down alive=false')
   })
 })

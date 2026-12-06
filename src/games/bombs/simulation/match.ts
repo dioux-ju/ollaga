@@ -16,7 +16,7 @@ import {
   type Arena,
 } from './arena'
 import { bombAt, burnFuses, placeBomb, type Bomb } from './bombs'
-import { ageFlames, explodeBombs, flameAt, type Flame } from './blast'
+import { ageFlames, eliminatePlayers, explodeBombs, flameAt, type Flame } from './blast'
 
 /** Un joueur dans la partie. */
 export interface Player {
@@ -31,6 +31,8 @@ export interface Player {
   bombCapacity: number
   /** La portée de ses bombes, en cases dans chaque direction. */
   range: number
+  /** Faux une fois éliminé : il ne bouge plus, ne pose plus, n'est plus dessiné. */
+  alive: boolean
 }
 
 /** Ce qu'un joueur demande pour un pas. */
@@ -72,6 +74,7 @@ export function createMatch(options: { width: number; height: number; slots: Slo
       facing: 'down',
       bombCapacity: STARTING_BOMB_CAPACITY,
       range: STARTING_RANGE,
+      alive: true,
     }
   })
   return { tick: 0, arena, players, bombs: [], flames: [] }
@@ -96,9 +99,12 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
   // 2. Les mèches raccourcissent.
   burnFuses(state.bombs)
 
-  // 3. Chaque joueur se tourne, se déplace, puis pose sa bombe s'il l'a demandé. Une bombe
-  //    posée pendant ce pas garde sa mèche entière : elle ne raccourcira qu'au pas suivant.
+  // 3. Chaque joueur en vie se tourne, se déplace, puis pose sa bombe s'il l'a demandé. Une
+  //    bombe posée pendant ce pas garde sa mèche entière : elle ne raccourcira qu'au pas suivant.
+  //    Un joueur éliminé ne fait plus rien ; ses bombes déjà posées restent, et exploseront.
   state.players.forEach((player, index) => {
+    if (!player.alive) return
+
     const command = commands[index]
     const direction = command?.direction ?? null
 
@@ -118,7 +124,11 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
   //    flammes atteignent (voir blast.ts).
   explodeBombs(state)
 
-  // 5. Le compteur de pas avance.
+  // 5. Les joueurs dont la case brûle sont éliminés. C'est après les déplacements et les
+  //    explosions : une flamme née pendant ce pas touche le joueur là où il vient d'arriver.
+  eliminatePlayers(state)
+
+  // 6. Le compteur de pas avance.
   state.tick += 1
 }
 
@@ -127,9 +137,10 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
  *
  * Première ligne : le numéro du pas. Puis la grille, une ligne par rangée : `.` pour une case
  * libre, `#` pour un pilier, `+` pour un bloc, `o` pour une bombe, `*` pour une flamme, le numéro
- * de sa place là où se tient un joueur. Quand plusieurs choses sont sur la même case, on en voit
- * une seule, dans cet ordre : le joueur, la bombe, la flamme, la case. Puis une ligne par joueur,
- * avec sa position exacte, et une ligne par bombe (le chiffre est la place du poseur).
+ * de sa place là où se tient un joueur en vie. Quand plusieurs choses sont sur la même case, on
+ * en voit une seule, dans cet ordre : le joueur, la bombe, la flamme, la case. Puis une ligne par
+ * joueur, éliminé ou non, avec sa position exacte, et une ligne par bombe (le chiffre est la
+ * place du poseur).
  */
 export function describeState(state: MatchState): string {
   const { arena, players, bombs, flames } = state
@@ -138,7 +149,7 @@ export function describeState(state: MatchState): string {
   for (let y = 0; y < arena.height; y++) {
     let row = ''
     for (let x = 0; x < arena.width; x++) {
-      const player = players.find((p) => Math.round(p.x) === x && Math.round(p.y) === y)
+      const player = players.find((p) => p.alive && Math.round(p.x) === x && Math.round(p.y) === y)
       if (player) row += player.slot
       else if (bombAt(bombs, x, y)) row += 'o'
       else if (flameAt(flames, x, y)) row += '*'
@@ -150,7 +161,7 @@ export function describeState(state: MatchState): string {
   for (const player of players) {
     const x = player.x.toFixed(2)
     const y = player.y.toFixed(2)
-    lines.push(`player ${player.slot}: x=${x} y=${y} facing=${player.facing}`)
+    lines.push(`player ${player.slot}: x=${x} y=${y} facing=${player.facing} alive=${player.alive}`)
   }
 
   for (const bomb of bombs) {

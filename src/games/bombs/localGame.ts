@@ -16,6 +16,13 @@ import {
   DEFAULT_GRID_SIZE,
 } from './simulation/settings'
 
+/**
+ * Délai avant qu'une partie neuve démarre quand plus aucun joueur n'est en vie, en pas de
+ * simulation (90 pas : 1,5 seconde). Ce n'est pas un réglage du jeu : cette relance automatique
+ * est provisoire, en attendant les manches.
+ */
+const RESTART_DELAY_TICKS = 90
+
 /** Ce que le jeu offre à celui qui l'a démarré. */
 export interface LocalGame {
   /** Arrête le jeu et rend au navigateur tout ce qu'il occupait. Peut être appelée deux fois. */
@@ -36,6 +43,8 @@ export interface GameHook {
    * est demandée au premier pas, comme une pression d'Espace.
    */
   advance(ticks: number, direction?: Direction | null, bomb?: boolean): void
+  /** Abandonne la partie en cours et en démarre une neuve. */
+  restart(): void
 }
 
 /**
@@ -43,8 +52,11 @@ export interface GameHook {
  * Lève une erreur si la 3D ne peut pas démarrer.
  */
 export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
-  // Un seul joueur pour l'instant, à la place 1 : le coin en haut à gauche.
-  const state = createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [1] })
+  /** Crée une partie neuve. Un seul joueur pour l'instant, à la place 1 : le coin en haut à gauche. */
+  const createLocalMatch = () => createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [1] })
+
+  // La partie en cours. Ce n'est pas une constante : une partie neuve la remplace à la relance.
+  let state = createLocalMatch()
 
   // La scène d'abord : elle seule peut échouer (pas de 3D sur cette machine). Si elle échoue,
   // ni le clavier ni la boucle n'ont été mis en route, et il n'y a rien à arrêter.
@@ -70,6 +82,26 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
     })
   }
 
+  /** Vrai tant qu'au moins un joueur est en vie. */
+  function isAnyoneAlive(): boolean {
+    for (const player of state.players) {
+      if (player.alive) return true
+    }
+    return false
+  }
+
+  /** Nombre de pas joués par la boucle depuis que plus aucun joueur n'est en vie. */
+  let ticksWithNobody = 0
+
+  /** Abandonne la partie en cours et en démarre une neuve. */
+  function restart(): void {
+    state = createLocalMatch()
+    ticksWithNobody = 0
+    // Les positions d'avant repartent des départs. Sans cela, la première image ferait glisser
+    // le joueur depuis l'endroit où il a été éliminé jusqu'à son coin.
+    savePositions()
+  }
+
   /** Vrai quand le temps est figé (par le crochet de développement). */
   let paused = false
 
@@ -80,6 +112,12 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
     for (let i = 0; i < ticks; i++) {
       savePositions()
       advance(state, [keyboard.readCommand()])
+
+      // Provisoire : quand plus personne n'est en vie, la partie repart d'elle-même après un
+      // court délai, le temps de voir ce qui s'est passé. Les manches remplaceront cette relance.
+      if (isAnyoneAlive()) continue
+      ticksWithNobody += 1
+      if (ticksWithNobody >= RESTART_DELAY_TICKS) restart()
     }
 
     // La fraction dit où on en est entre le dernier pas joué et le suivant. En pause, on
@@ -96,11 +134,14 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
         paused = value
       },
       advance(ticks, direction = null, bomb = false) {
+        // Cette avance ne relance jamais la partie d'elle-même : une vérification pas à pas ne
+        // change pas de partie sans qu'on le demande.
         for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: bomb && i === 0 }])
         // La position d'avant rejoint la position actuelle : la prochaine image montre
         // exactement l'état, sans glissement entre deux positions.
         savePositions()
       },
+      restart,
     }
     window.__ollaga ??= { activeScenes: 0 }
     window.__ollaga.game = hook

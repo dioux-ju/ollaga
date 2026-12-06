@@ -1,5 +1,5 @@
-// Tests de l'explosion : la croix de flammes, ce qui l'arrête, les blocs qu'elle détruit, et sa
-// place dans un pas de la partie.
+// Tests de l'explosion : la croix de flammes, ce qui l'arrête, les blocs qu'elle détruit, la
+// réaction en chaîne, les joueurs qu'elle élimine, et sa place dans un pas de la partie.
 //
 // Terrain d'essai de 7 × 7 cases. Le seul joueur est à la place 2, dans le coin bas droit, loin
 // des explosions :
@@ -16,9 +16,10 @@ import { describe, expect, it } from 'vitest'
 
 import { type Bomb } from '../bombs'
 import { FLAME_TICKS } from '../settings'
-import { explodeBombs, flameAt } from '../blast'
+import { eliminatePlayers, explodeBombs, flameAt } from '../blast'
 import { BLOCK, EMPTY, tileAt, type Tile } from '../arena'
 import { advance, createMatch, describeState, type MatchState } from '../match'
+import { firstPlayer, play } from './helpers'
 
 const arena7 = (): MatchState => createMatch({ width: 7, height: 7, slots: [2] })
 
@@ -199,5 +200,98 @@ describe('dans une partie', () => {
     expect(state.flames).toHaveLength(9) // trentième pas de flammes
     advance(state, [])
     expect(state.flames).toEqual([])
+  })
+})
+
+describe('eliminatePlayers', () => {
+  /** Une partie dont le seul joueur est posé en (x, y). */
+  const withPlayerAt = (x: number, y: number): MatchState => {
+    const state = createMatch({ width: 7, height: 7, slots: [1] })
+    Object.assign(firstPlayer(state), { x, y })
+    return state
+  }
+
+  it('élimine le joueur dont la case brûle', () => {
+    const state = withPlayerAt(2, 2)
+    state.flames.push({ x: 2, y: 2, ticksLeft: 30 })
+    eliminatePlayers(state)
+    expect(firstPlayer(state).alive).toBe(false)
+  })
+
+  it('épargne le joueur de la case voisine', () => {
+    const state = withPlayerAt(3, 2)
+    state.flames.push({ x: 2, y: 2, ticksLeft: 30 })
+    eliminatePlayers(state)
+    expect(firstPlayer(state).alive).toBe(true)
+  })
+
+  it('à cheval sur deux cases, seul compte le centre du joueur', () => {
+    for (const [x, alive] of [
+      [1.49, true],
+      [1.5, false],
+    ] as const) {
+      const state = withPlayerAt(x, 0)
+      state.flames.push({ x: 2, y: 0, ticksLeft: 30 })
+      eliminatePlayers(state)
+      expect(firstPlayer(state).alive).toBe(alive)
+    }
+  })
+})
+
+describe("l'élimination dans une partie", () => {
+  it('le poseur resté sur sa bombe est éliminé par elle', () => {
+    const state = createMatch({ width: 7, height: 7, slots: [1] })
+    play(state, 1, null, true)
+    play(state, 149)
+    expect(firstPlayer(state).alive).toBe(true)
+    play(state, 1)
+    expect(firstPlayer(state).alive).toBe(false)
+  })
+
+  it("celui qui s'abrite derrière le coin survit", () => {
+    const state = createMatch({ width: 13, height: 11, slots: [1] })
+    play(state, 18, 'right') // jusqu'à la case voisine
+    play(state, 1, null, true) // pas 19 : la bombe, en (1, 0)
+    play(state, 36, 'left') // retour au coin
+    play(state, 18, 'down') // à l'abri en (0, 1) : le pilier (1, 1) coupe la flamme
+    play(state, 96) // pas 169 : l'explosion
+    expect(flameAt(state.flames, 0, 0)).toBeDefined()
+    expect(firstPlayer(state).alive).toBe(true)
+    play(state, 31)
+    expect(state.flames).toEqual([])
+    expect(firstPlayer(state).alive).toBe(true)
+  })
+
+  it('un joueur éliminé ne bouge plus et ne pose plus', () => {
+    const state = createMatch({ width: 7, height: 7, slots: [1] })
+    firstPlayer(state).alive = false
+    advance(state, [{ direction: 'right', bomb: true }])
+    expect(firstPlayer(state)).toMatchObject({ x: 0, y: 0, facing: 'down' })
+    expect(state.bombs).toEqual([])
+  })
+
+  it("les bombes d'un joueur éliminé explosent quand même", () => {
+    const state = createMatch({ width: 7, height: 7, slots: [1] })
+    play(state, 1, null, true)
+    firstPlayer(state).alive = false
+    play(state, 150)
+    expect(state.bombs).toEqual([])
+    expect(state.flames.length).toBeGreaterThan(0)
+  })
+
+  it('une flamme encore chaude élimine celui qui y entre', () => {
+    const state = createMatch({ width: 7, height: 7, slots: [1] })
+    state.flames.push({ x: 2, y: 0, ticksLeft: 30 })
+    play(state, 25, 'right') // x ≈ 1,46 : encore dans la case 1
+    expect(firstPlayer(state).alive).toBe(true)
+    play(state, 1, 'right') // x ≈ 1,52 : son centre entre dans la case 2, qui brûle encore 4 pas
+    expect(firstPlayer(state).alive).toBe(false)
+  })
+
+  it('une flamme éteinte ne fait plus rien', () => {
+    const state = createMatch({ width: 7, height: 7, slots: [1] })
+    state.flames.push({ x: 2, y: 0, ticksLeft: 20 }) // éteinte au pas 20
+    play(state, 26, 'right')
+    expect(firstPlayer(state).alive).toBe(true)
   })
 })

@@ -154,4 +154,33 @@ describe('startLocalGame', () => {
     window.__ollaga?.game?.advance(3, null, true)
     expect(window.__ollaga?.game?.state()).toContain('bomb 1: x=0 y=0 range=2 fuse=148')
   })
+
+  it("relance une partie neuve 1,5 seconde après l'élimination du joueur", () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.advance(1, null, true)
+    hook?.advance(150) // le joueur est resté sur sa bombe
+    expect(hook?.state()).toContain('alive=false')
+    hook?.advance(300) // le crochet, lui, ne relance jamais tout seul
+    expect(hook?.state()).toContain('alive=false')
+
+    nextFrame(1000)
+    for (let i = 1; i <= 40; i++) nextFrame(1000 + i * 50) // 2 secondes de jeu, 3 pas par image
+
+    const [state, previous] = draw.mock.lastCall ?? []
+    expect(state?.players[0]).toMatchObject({ x: 0, y: 0, alive: true })
+    expect(state?.tick).toBeLessThan(60) // une partie neuve, pas la suite de l'ancienne
+    expect(state?.bombs).toEqual([])
+    expect(state?.flames).toEqual([])
+    expect(previous?.[0]).toEqual({ x: 0, y: 0 })
+  })
+
+  it('le crochet relance une partie sur demande', () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.advance(12, 'right')
+    hook?.restart()
+    expect(hook?.state()).toContain('tick 0')
+    expect(hook?.state()).toContain('player 1: x=0.00 y=0.00 facing=down alive=true')
+  })
 })

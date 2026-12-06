@@ -1,4 +1,4 @@
-// L'explosion : une croix de flammes.
+// L'explosion : une croix de flammes, et les joueurs qu'elle élimine.
 //
 // Quand la mèche d'une bombe est finie, elle explose : une flamme sur sa case, puis un bras dans
 // chacune des quatre directions, long de sa portée. Un mur ou un pilier arrête un bras. Un bloc
@@ -63,6 +63,14 @@ export function ageFlames(state: MatchState): void {
  * lequel le code traite les bombes, et cet ordre n'est pas une règle du jeu.
  */
 export function explodeBombs(state: MatchState): void {
+  // Presque toujours, aucune bombe ne doit exploser pendant ce pas : on s'arrête tout de suite,
+  // sans rien créer. Cette fonction est appelée 60 fois par seconde.
+  let anyDue = false
+  for (const bomb of state.bombs) {
+    if (mustExplode(state, bomb)) anyDue = true
+  }
+  if (!anyDue) return
+
   // Les blocs touchés pendant ce pas, repérés par leur indice dans la grille. Un ensemble : un
   // bloc touché par deux bombes n'est noté qu'une fois.
   const destroyed = new Set<number>()
@@ -83,9 +91,13 @@ export function explodeBombs(state: MatchState): void {
   for (const tile of destroyed) state.arena.tiles[tile] = EMPTY
 }
 
+/** Vrai si cette bombe doit exploser : sa mèche est finie, ou elle est posée sur une case qui brûle. */
+function mustExplode(state: MatchState, bomb: Bomb): boolean {
+  return bomb.fuse <= 0 || flameAt(state.flames, bomb.x, bomb.y) !== undefined
+}
+
 /**
- * Met dans la file d'attente les bombes qui doivent exploser : celles dont la mèche est finie,
- * et celles qui sont posées sur une case qui brûle.
+ * Met dans la file d'attente les bombes qui doivent exploser.
  *
  * Une bombe quitte le terrain au moment où elle entre dans la file. Elle ne peut donc pas y
  * entrer deux fois : chaque bombe explose une seule fois, et la cascade finit toujours.
@@ -94,13 +106,28 @@ function enqueueBombs(state: MatchState, queue: Bomb[]): void {
   let index = 0
   while (index < state.bombs.length) {
     const bomb = state.bombs[index]
-    if (bomb !== undefined && (bomb.fuse <= 0 || flameAt(state.flames, bomb.x, bomb.y))) {
+    if (bomb !== undefined && mustExplode(state, bomb)) {
       // La bombe quitte la liste : la suivante prend sa place, on ne change donc pas d'indice.
       state.bombs.splice(index, 1)
       queue.push(bomb)
     } else {
       index += 1
     }
+  }
+}
+
+/**
+ * Élimine tout joueur en vie dont la case brûle.
+ *
+ * La case d'un joueur est celle où se trouve son centre : sa position arrondie. Un joueur à
+ * cheval sur deux cases n'est donc touché que si la flamme est du côté de son centre. Ce qui
+ * compte pour mourir est plus petit que ce qu'on voit du personnage : frôler une flamme ne tue
+ * pas, et le joueur éliminé a toujours le sentiment d'avoir vraiment été dedans.
+ */
+export function eliminatePlayers(state: MatchState): void {
+  for (const player of state.players) {
+    if (!player.alive) continue
+    if (flameAt(state.flames, Math.round(player.x), Math.round(player.y))) player.alive = false
   }
 }
 
