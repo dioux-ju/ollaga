@@ -157,24 +157,50 @@ describe('startLocalGame', () => {
     expect(window.__ollaga?.game?.state()).toContain('bomb 1: x=0 y=0 range=2 fuse=148')
   })
 
-  it("relance une partie neuve 1,5 seconde après l'élimination du joueur", () => {
+  it("relance une partie neuve 1,5 seconde après chaque élimination, sans rien garder de l'ancienne", () => {
     game = startLocalGame(canvas)
     const hook = window.__ollaga?.game
+
+    /** Le moment de la prochaine image. Les images se suivent à 50 ms : 3 pas chacune. */
+    let time = 1000
+    /** Fait arriver une image, et rend ce que le dessin a reçu à ce moment-là. */
+    function playFrame() {
+      nextFrame(time)
+      time += 50
+      const [state, previous] = draw.mock.lastCall ?? []
+      // La position d'avant est réécrite sur place à chaque pas : on en garde une copie.
+      return { state, previous: { ...previous?.[0] } }
+    }
+
+    // Première élimination, hors du coin : le joueur reste sur sa bombe, une case à droite.
+    hook?.advance(18, 'right')
     hook?.advance(1, null, true)
-    hook?.advance(150) // le joueur est resté sur sa bombe
+    hook?.advance(150)
     expect(hook?.state()).toContain('alive=false')
     hook?.advance(300) // le crochet, lui, ne relance jamais tout seul
     expect(hook?.state()).toContain('alive=false')
 
-    nextFrame(1000)
-    for (let i = 1; i <= 40; i++) nextFrame(1000 + i * 50) // 2 secondes de jeu, 3 pas par image
+    let image = playFrame() // première image : aucun temps écoulé, aucun pas joué
+    for (let i = 0; i < 29; i++) image = playFrame() // 87 pas sans personne : pas encore 1,5 s
+    expect(image.state?.players[0]?.alive).toBe(false)
 
-    const [state, previous] = draw.mock.lastCall ?? []
-    expect(state?.players[0]).toMatchObject({ x: 0, y: 0, alive: true })
-    expect(state?.tick).toBeLessThan(60) // une partie neuve, pas la suite de l'ancienne
-    expect(state?.bombs).toEqual([])
-    expect(state?.flames).toEqual([])
-    expect(previous?.[0]).toEqual({ x: 0, y: 0 })
+    // Le 90e pas est le dernier de l'image suivante : elle montre la partie neuve telle quelle.
+    image = playFrame()
+    expect(image.state?.tick).toBe(0)
+    expect(image.state?.players[0]).toMatchObject({ x: 0, y: 0, alive: true })
+    expect(image.state?.bombs).toEqual([])
+    expect(image.state?.flames).toEqual([])
+    // La position d'avant est repartie du coin. Sans cela, cette image ferait glisser le pion
+    // depuis l'endroit de l'élimination.
+    expect(image.previous).toEqual({ x: 0, y: 0 })
+
+    // Seconde élimination : le délai repart de zéro, la première ne l'a pas raccourci.
+    hook?.advance(1, null, true)
+    hook?.advance(150)
+    for (let i = 0; i < 20; i++) image = playFrame() // 60 pas : une seconde
+    expect(image.state?.players[0]?.alive).toBe(false)
+    for (let i = 0; i < 10; i++) image = playFrame() // 30 pas de plus : 1,5 seconde
+    expect(image.state?.players[0]?.alive).toBe(true)
   })
 
   it('le crochet relance une partie sur demande', () => {

@@ -99,7 +99,7 @@ Dans le jeu de bombes (`src/games/bombs/`) :
   constantes en tête de `rendering/gameScene.ts`.
 - **La caméra** (inclinaison, champ de vision, marge autour du terrain) : `rendering/framing.ts`.
 - **Le délai avant qu'une partie reparte** après l'élimination : `RESTART_DELAY_TICKS`, en tête de
-  `localGame.ts`. Cette relance est provisoire, en attendant les manches.
+  `localGame.ts`. Cette relance est provisoire, en attendant la fin de partie (étape 4).
 
 ## Glossaire
 

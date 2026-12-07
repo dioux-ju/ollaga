@@ -69,6 +69,7 @@ que le code appelle `match`.
 | éliminer                | `eliminate`       | `eliminatePlayers`.                                                                              |
 | hasard, tirage          | `random`          | `random.ts`, `createRandom`, `randomInt`.                                                        |
 | graine (du hasard)      | `seed`            | Le nombre qui détermine tout le tirage.                                                          |
+| chevaucher (une bombe)  | `overlap`         | Être à moins d'une case de son centre : elle ne bloque pas encore.                               |
 
 De « bombe » à « graine » : les mots de l'étape 3 (bombes, explosions, blocs), confirmés dans
 son plan.

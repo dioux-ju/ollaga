@@ -160,31 +160,58 @@ describe('avec une bombe', () => {
   })
 })
 
+/** Une bombe posée pendant la promenade. */
+interface WalkBomb extends Position {
+  /** Nombre de pas avant qu'elle disparaisse. */
+  fuse: number
+  /** Vrai dès que le joueur a cessé de la chevaucher. */
+  left: boolean
+}
+
+/** Vrai si le joueur chevauche la bombe : il est à moins d'une case de son centre. */
+function overlaps(position: Position, bomb: Position): boolean {
+  return Math.abs(position.x - bomb.x) < 1 && Math.abs(position.y - bomb.y) < 1
+}
+
 /**
  * Promène un joueur pendant 2000 pas sur le terrain classique, parti du coin en haut à gauche,
  * et vérifie à chaque pas qu'il ne triche pas. Les touches sont tirées par un petit générateur à
  * graine : la promenade est toujours la même.
  *
- * @param bombs les cases occupées par une bombe pendant toute la promenade
- * @returns la distance parcourue, en cases
+ * @param bombEvery avec un nombre, le joueur pose une bombe sous lui tous les `bombEvery` pas ;
+ *   elle disparaît au bout de 150 pas, comme une vraie
+ * @returns la distance parcourue en cases, le nombre de pas où une bombe a changé son
+ *   déplacement, et parmi eux le nombre de virages refusés
  */
-function walk(bombs: ReadonlyArray<Position>): number {
+function walk(bombEvery?: number): { distance: number; hindered: number; refusedTurns: number } {
   const bigArena = createArena(13, 11)
   const directions = ['up', 'down', 'left', 'right'] as const
   const distance = BASE_SPEED * TICK_DURATION
 
   let seed = 12345
-  const draw = (maximum: number): number => {
+  const random = (maximum: number): number => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return (seed >>> 16) % maximum
   }
 
+  const bombs: WalkBomb[] = []
   let position: Position = { x: 0, y: 0 }
   let direction: Direction = 'right'
   let total = 0
+  let hindered = 0
+  let refusedTurns = 0
   for (let tick = 0; tick < 2000; tick++) {
     // Une nouvelle touche tous les 7 pas : le joueur change d'avis en plein milieu des cases.
-    if (tick % 7 === 0) direction = directions[draw(4)] ?? 'right'
+    if (tick % 7 === 0) direction = directions[random(4)] ?? 'right'
+
+    // Il pose une bombe sur la case de son centre, comme dans le jeu.
+    if (bombEvery !== undefined && tick % bombEvery === 0) {
+      const tile = { x: Math.round(position.x), y: Math.round(position.y) }
+      if (!bombs.some((bomb) => bomb.x === tile.x && bomb.y === tile.y)) {
+        bombs.push({ ...tile, fuse: 150, left: false })
+      }
+    }
+
     const next = move(bigArena, bombs, position, direction, distance)
 
     // 1. Toujours sur une ligne ou une colonne de centres.
@@ -195,27 +222,53 @@ function walk(bombs: ReadonlyArray<Position>): number {
     // 3. Jamais plus vite que demandé.
     const travelled = Math.abs(next.x - position.x) + Math.abs(next.y - position.y)
     expect(travelled).toBeLessThanOrEqual(distance + 1e-9)
-    // 4. Jamais à cheval sur une bombe : il reste à une case au moins de chacune.
+    // 4. Une bombe qu'il chevauche ne le gêne pas : il se déplace comme si elle n'existait pas.
+    const others = bombs.filter((bomb) => !overlaps(position, bomb))
+    expect(move(bigArena, others, position, direction, distance)).toEqual(next)
+    // 5. Une bombe dont il est sorti lui reste fermée : il ne la chevauche plus jamais.
+    expect(bombs.filter((bomb) => bomb.left && overlaps(next, bomb))).toEqual([])
     for (const bomb of bombs) {
-      expect(Math.abs(next.x - bomb.x) >= 1 || Math.abs(next.y - bomb.y) >= 1).toBe(true)
+      if (!overlaps(next, bomb)) bomb.left = true
+    }
+    // 6. L'aide au virage ne le fait jamais glisser vers un couloir fermé par une bombe. S'il a
+    //    glissé, la case visée est celle qui est devant lui, dans le couloir qu'il rejoint.
+    const horizontal = direction === 'left' || direction === 'right'
+    const across = horizontal ? position.y : position.x
+    const acrossNext = horizontal ? next.y : next.x
+    const slid = acrossNext !== across
+    const sign = direction === 'right' || direction === 'down' ? 1 : -1
+    const corridor = acrossNext > across ? Math.floor(across) + 1 : Math.ceil(across) - 1
+    const ahead = (horizontal ? position.x : position.y) + sign
+    const target = horizontal ? { x: ahead, y: corridor } : { x: corridor, y: ahead }
+    expect(bombs.filter((bomb) => slid && bomb.x === target.x && bomb.y === target.y)).toEqual([])
+
+    // Ce que les bombes ont changé à ce pas : sans elles, il serait allé ailleurs.
+    const free = move(bigArena, [], position, direction, distance)
+    if (free.x !== next.x || free.y !== next.y) {
+      hindered += 1
+      if (!Number.isInteger(across)) refusedTurns += 1
     }
 
     total += travelled
     position = next
+
+    // Les mèches : une bombe disparaît au bout de 150 pas.
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      const bomb = bombs[i]
+      if (bomb && --bomb.fuse <= 0) bombs.splice(i, 1)
+    }
   }
-  return total
+  return { distance: total, hindered, refusedTurns }
 }
 
 it("ne triche jamais, quelles que soient les touches (2000 pas rejoués à l'identique)", () => {
-  expect(walk([])).toBeGreaterThan(10) // la promenade a vraiment eu lieu
+  expect(walk().distance).toBeGreaterThan(10) // la promenade a vraiment eu lieu
 })
 
-it("n'entre jamais dans la case d'une bombe (les mêmes 2000 pas, avec quatre bombes)", () => {
-  const bombs = [
-    { x: 4, y: 0 },
-    { x: 6, y: 2 },
-    { x: 2, y: 6 },
-    { x: 12, y: 4 },
-  ]
-  expect(walk(bombs)).toBeGreaterThan(10)
+it('ne se coince jamais dans ses bombes et ne les retraverse jamais (les mêmes touches, une bombe tous les 40 pas)', () => {
+  const { distance, hindered, refusedTurns } = walk(40)
+  expect(distance).toBeGreaterThan(10)
+  // La promenade a vraiment rencontré ses bombes : de face, et en tournant vers elles.
+  expect(hindered).toBeGreaterThan(20)
+  expect(refusedTurns).toBeGreaterThan(0)
 })

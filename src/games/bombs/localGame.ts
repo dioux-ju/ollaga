@@ -19,7 +19,7 @@ import {
 /**
  * Délai avant qu'une partie neuve démarre quand plus aucun joueur n'est en vie, en pas de
  * simulation (90 pas : 1,5 seconde). Ce n'est pas un réglage du jeu : cette relance automatique
- * est provisoire, en attendant les manches.
+ * est provisoire, en attendant la fin de partie (étape 4).
  */
 const RESTART_DELAY_TICKS = 90
 
@@ -53,7 +53,7 @@ export interface GameHook {
  * C'est le seul endroit où le jeu se sert de `Math.random`, et il est hors de la simulation.
  * Une fois la graine choisie, tout le reste de la partie en découle, sans autre tirage au sort.
  */
-function drawSeed(): number {
+function randomSeed(): number {
   return Math.floor(Math.random() * 0x100000000)
 }
 
@@ -67,7 +67,7 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
    *
    * @param seed la graine du terrain ; sans elle, on en tire une au hasard
    */
-  const createLocalMatch = (seed: number = drawSeed()) =>
+  const createLocalMatch = (seed: number = randomSeed()) =>
     createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [1], seed })
 
   // La partie en cours. Ce n'est pas une constante : une partie neuve la remplace à la relance.
@@ -129,7 +129,8 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
       advance(state, [keyboard.readCommand()])
 
       // Provisoire : quand plus personne n'est en vie, la partie repart d'elle-même après un
-      // court délai, le temps de voir ce qui s'est passé. Les manches remplaceront cette relance.
+      // court délai, le temps de voir ce qui s'est passé. La fin de partie (étape 4) remplacera
+      // cette relance.
       if (isAnyoneAlive()) continue
       ticksWithNobody += 1
       if (ticksWithNobody >= RESTART_DELAY_TICKS) restart()

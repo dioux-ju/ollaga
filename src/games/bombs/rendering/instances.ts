@@ -6,7 +6,8 @@
 //
 // Il y a deux sortes de copies dans le jeu :
 // - les copies fixes, posées une fois pour toutes (le sol, les piliers, le mur) ;
-// - les copies changeantes, dont le nombre et la place suivent la partie (les bombes).
+// - les copies changeantes, dont le nombre et la place suivent la partie (les blocs, les
+//   bombes, les flammes).
 import { type BufferGeometry, DynamicDrawUsage, InstancedMesh, type Material, Matrix4 } from 'three'
 
 import type { Position } from '../simulation/arena'

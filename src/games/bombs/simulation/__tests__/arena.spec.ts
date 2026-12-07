@@ -132,7 +132,7 @@ describe('addBlocks', () => {
   const blocksOf = (arena: Arena): number => arena.tiles.filter((tile) => tile === BLOCK).length
 
   /** Un terrain classique dont les blocs sont tirés avec cette graine. */
-  const drawn = (seed: number, density?: number): Arena => {
+  const withBlocks = (seed: number, density?: number): Arena => {
     const arena = createArena(13, 11)
     addBlocks(arena, createRandom(seed), density)
     return arena
@@ -151,7 +151,7 @@ describe('addBlocks', () => {
 
   it('ne touche ni aux piliers ni aux zones de départ, quelle que soit la graine', () => {
     for (let seed = 1; seed <= 50; seed++) {
-      const arena = drawn(seed)
+      const arena = withBlocks(seed)
       expect(arena.tiles.filter((tile) => tile === PILLAR)).toHaveLength(30)
       // Les douze cases des quatre zones de départ : toutes sont restées vides.
       const inSpawnZones = arena.tiles.filter((_, index) =>
@@ -162,15 +162,15 @@ describe('addBlocks', () => {
   })
 
   it('même graine, même terrain', () => {
-    expect(drawn(42).tiles).toEqual(drawn(42).tiles)
+    expect(withBlocks(42).tiles).toEqual(withBlocks(42).tiles)
   })
 
   it('une autre graine donne un autre terrain', () => {
-    expect(drawn(43).tiles).not.toEqual(drawn(42).tiles)
+    expect(withBlocks(43).tiles).not.toEqual(withBlocks(42).tiles)
   })
 
   it("suit la densité qu'on lui donne", () => {
-    expect(blocksOf(drawn(1, 0))).toBe(0)
-    expect(blocksOf(drawn(1, 1))).toBe(101) // toutes les cases éligibles
+    expect(blocksOf(withBlocks(1, 0))).toBe(0)
+    expect(blocksOf(withBlocks(1, 1))).toBe(101) // toutes les cases éligibles
   })
 })
