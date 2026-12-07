@@ -1,5 +1,5 @@
-// La scène du jeu : le terrain, les joueurs, les bombes et les flammes, dessinés en 3D d'après
-// l'état de la partie.
+// La scène du jeu : le terrain, les blocs, les joueurs, les bombes et les flammes, dessinés en
+// 3D d'après l'état de la partie.
 //
 // Ce fichier ne connaît pas Vue et n'applique aucune règle : il lit l'état et le dessine.
 // Il ne lance aucune boucle non plus : il dessine quand on le lui demande (`draw`), et
@@ -29,7 +29,15 @@ import type { Flame } from '../simulation/blast'
 import { FLAME_TICKS } from '../simulation/settings'
 import type { Direction } from '../simulation/movement'
 import type { MatchState, Player } from '../simulation/match'
-import { WALL, PILLAR, tileAt, type Slot, type Position } from '../simulation/arena'
+import {
+  WALL,
+  PILLAR,
+  BLOCK,
+  tileAt,
+  type Arena,
+  type Slot,
+  type Position,
+} from '../simulation/arena'
 import { VERTICAL_FOV, WALL_HEIGHT, frameArena } from './framing'
 import { createDynamicInstances, createInstances, placeInstances } from './instances'
 
@@ -57,6 +65,15 @@ const PILLAR_HEIGHT = 0.7
 
 /** Côté d'un pilier, en cases. Un peu moins qu'une case, pour qu'on voie le sol autour. */
 const PILLAR_SIDE = 0.9
+
+/** Couleur des blocs cassables : un brun de bois, pour trancher sur le gris des piliers. */
+const BLOCK_COLOR = 0x8a623c
+
+/** Hauteur d'un bloc, en cases. Un peu plus bas qu'un pilier : il a l'air moins solide. */
+const BLOCK_HEIGHT = 0.6
+
+/** Côté d'un bloc, en cases. Comme un pilier : on voit le sol autour. */
+const BLOCK_SIDE = 0.9
 
 /** Couleur du casque selon la place du joueur : rouge, bleu, vert, jaune. */
 const HELMET_COLORS: Record<Slot, number> = {
@@ -234,6 +251,55 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
   const wallMaterial = track(new MeshLambertMaterial({ color: WALL_COLOR }))
   scene.add(track(createInstances(wallGeometry, wallMaterial, walls)))
 
+  // --- Les blocs ---
+
+  // Un bloc cassable est un pavé couleur de bois, un peu plus bas qu'un pilier. Ce sont des
+  // copies changeantes : les explosions en retirent, et chaque partie a les siens. La place est
+  // réservée pour le pire des cas, un bloc par case. La scène suppose que la taille de la grille
+  // ne change pas d'une partie à l'autre.
+  const blockGeometry = track(new BoxGeometry(BLOCK_SIDE, BLOCK_HEIGHT, BLOCK_SIDE))
+  blockGeometry.translate(0, BLOCK_HEIGHT / 2, 0)
+  const blockMaterial = track(new MeshLambertMaterial({ color: BLOCK_COLOR }))
+  const blocks = track(
+    createDynamicInstances(blockGeometry, blockMaterial, arena.width * arena.height),
+  )
+  scene.add(blocks)
+
+  /** Le terrain dont les blocs sont à l'écran, et leur nombre à ce moment-là. */
+  let shownArena: Arena | undefined
+  let shownBlockCount = 0
+
+  /** La liste des cases qui portent un bloc. Elle est créée une fois, puis réécrite sur place. */
+  const blockTiles: Position[] = []
+
+  /**
+   * Met les blocs à l'écran, seulement s'ils ont changé.
+   *
+   * Contrairement aux bombes et aux flammes, les blocs changent rarement : une explosion de
+   * temps en temps. On compte donc les blocs du terrain à chaque image (moins de deux cents
+   * nombres à lire), et on ne replace les copies que si ce nombre a changé, ou si le terrain est
+   * celui d'une autre partie. Pendant une partie, un bloc ne peut que disparaître : si leur
+   * nombre n'a pas bougé, aucun n'a bougé.
+   */
+  function placeBlocks(current: Arena): void {
+    let count = 0
+    for (let index = 0; index < current.tiles.length; index++) {
+      if (current.tiles[index] === BLOCK) count += 1
+    }
+    if (current === shownArena && count === shownBlockCount) return
+
+    blockTiles.length = 0
+    for (let y = 0; y < current.height; y++) {
+      for (let x = 0; x < current.width; x++) {
+        if (tileAt(current, x, y) === BLOCK) blockTiles.push({ x, y })
+      }
+    }
+    placeInstances(blocks, blockTiles)
+    shownArena = current
+    shownBlockCount = count
+  }
+  placeBlocks(arena)
+
   // --- Les joueurs ---
 
   // Un joueur est fait de trois formes simples : un corps (cylindre), un casque (la moitié haute
@@ -378,6 +444,7 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
 
   return {
     draw(currentState, previous, fraction) {
+      placeBlocks(currentState.arena)
       placePlayers(currentState.players, previous, fraction)
       placeInstances(bombs, currentState.bombs, bombScale)
       placeInstances(flames, currentState.flames, flameScale)

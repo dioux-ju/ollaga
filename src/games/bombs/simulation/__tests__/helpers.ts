@@ -2,6 +2,12 @@
 import { advance, type MatchState, type Player } from '../match'
 import { type Direction } from '../movement'
 
+/**
+ * Les options d'une partie sans aucun bloc. La plupart des tests veulent un terrain nu : ils
+ * posent eux-mêmes les blocs dont ils ont besoin.
+ */
+export const noBlocks = { seed: 1, blockDensity: 0 } as const
+
 /** Le premier joueur de la partie. */
 export function firstPlayer(state: MatchState): Player {
   const player = state.players[0]

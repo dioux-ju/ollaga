@@ -9,12 +9,14 @@ import {
   BLOCK,
   PILLAR,
   tileAt,
+  addBlocks,
   createArena,
   spawnPoint,
   type Tile,
   type Slot,
   type Arena,
 } from './arena'
+import { createRandom } from './random'
 import { bombAt, burnFuses, placeBomb, type Bomb } from './bombs'
 import { ageFlames, eliminatePlayers, explodeBombs, flameAt, type Flame } from './blast'
 
@@ -47,6 +49,12 @@ export interface Command {
 export interface MatchState {
   /** Nombre de pas joués depuis le début : l'horloge de la partie. */
   tick: number
+  /**
+   * La graine du tirage : avec elle, on retrouve le même terrain. Elle fait partie de l'état
+   * pour qu'une partie se désigne par un nombre : un terrain bizarre se signale par sa graine,
+   * et se rejoue.
+   */
+  seed: number
   arena: Arena
   players: Player[]
   /** Les bombes posées qui n'ont pas encore explosé, dans l'ordre de pose. */
@@ -59,12 +67,26 @@ export interface MatchState {
 const DISTANCE_PER_TICK = BASE_SPEED * TICK_DURATION
 
 /**
- * Crée une partie prête à démarrer : le terrain, et chaque joueur sur le départ de sa place.
+ * Crée une partie prête à démarrer : le terrain avec ses blocs, et chaque joueur sur le départ
+ * de sa place.
  *
- * @param options la taille de la grille, et les places occupées (une par joueur)
+ * Tout le hasard de la partie vient de la graine : les mêmes options donnent exactement la même
+ * partie. Celui qui appelle choisit la graine ; la simulation, elle, ne tire jamais rien au sort
+ * d'elle-même.
  */
-export function createMatch(options: { width: number; height: number; slots: Slot[] }): MatchState {
+export function createMatch(options: {
+  /** La taille de la grille, en cases jouables. */
+  width: number
+  height: number
+  /** Les places occupées, une par joueur. */
+  slots: Slot[]
+  /** La graine du tirage des blocs. */
+  seed: number
+  /** Part des cases éligibles qui reçoivent un bloc ; par défaut, `BLOCK_DENSITY`. */
+  blockDensity?: number
+}): MatchState {
   const arena = createArena(options.width, options.height)
+  addBlocks(arena, createRandom(options.seed), options.blockDensity)
   const players = options.slots.map((slot): Player => {
     const spawn = spawnPoint(arena, slot)
     return {
@@ -77,7 +99,7 @@ export function createMatch(options: { width: number; height: number; slots: Slo
       alive: true,
     }
   })
-  return { tick: 0, arena, players, bombs: [], flames: [] }
+  return { tick: 0, seed: options.seed, arena, players, bombs: [], flames: [] }
 }
 
 /**
@@ -135,7 +157,7 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
 /**
  * Décrit la partie en texte, pour les tests et pour le débogage dans le navigateur.
  *
- * Première ligne : le numéro du pas. Puis la grille, une ligne par rangée : `.` pour une case
+ * Première ligne : le numéro du pas et la graine. Puis la grille, une ligne par rangée : `.` pour une case
  * libre, `#` pour un pilier, `+` pour un bloc, `o` pour une bombe, `*` pour une flamme, le numéro
  * de sa place là où se tient un joueur en vie. Quand plusieurs choses sont sur la même case, on
  * en voit une seule, dans cet ordre : le joueur, la bombe, la flamme, la case. Puis une ligne par
@@ -144,7 +166,7 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
  */
 export function describeState(state: MatchState): string {
   const { arena, players, bombs, flames } = state
-  const lines = [`tick ${state.tick}`]
+  const lines = [`tick ${state.tick} seed ${state.seed}`]
 
   for (let y = 0; y < arena.height; y++) {
     let row = ''

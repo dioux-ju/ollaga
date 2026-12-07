@@ -43,8 +43,18 @@ export interface GameHook {
    * est demandée au premier pas, comme une pression d'Espace.
    */
   advance(ticks: number, direction?: Direction | null, bomb?: boolean): void
-  /** Abandonne la partie en cours et en démarre une neuve. */
-  restart(): void
+  /** Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là. */
+  restart(seed?: number): void
+}
+
+/**
+ * Tire la graine d'une partie : un entier de 32 bits.
+ *
+ * C'est le seul endroit où le jeu se sert de `Math.random`, et il est hors de la simulation.
+ * Une fois la graine choisie, tout le reste de la partie en découle, sans autre tirage au sort.
+ */
+function drawSeed(): number {
+  return Math.floor(Math.random() * 0x100000000)
 }
 
 /**
@@ -52,8 +62,13 @@ export interface GameHook {
  * Lève une erreur si la 3D ne peut pas démarrer.
  */
 export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
-  /** Crée une partie neuve. Un seul joueur pour l'instant, à la place 1 : le coin en haut à gauche. */
-  const createLocalMatch = () => createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [1] })
+  /**
+   * Crée une partie neuve. Un seul joueur pour l'instant, à la place 1 : le coin en haut à gauche.
+   *
+   * @param seed la graine du terrain ; sans elle, on en tire une au hasard
+   */
+  const createLocalMatch = (seed: number = drawSeed()) =>
+    createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [1], seed })
 
   // La partie en cours. Ce n'est pas une constante : une partie neuve la remplace à la relance.
   let state = createLocalMatch()
@@ -93,9 +108,9 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
   /** Nombre de pas joués par la boucle depuis que plus aucun joueur n'est en vie. */
   let ticksWithNobody = 0
 
-  /** Abandonne la partie en cours et en démarre une neuve. */
-  function restart(): void {
-    state = createLocalMatch()
+  /** Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là. */
+  function restart(seed?: number): void {
+    state = createLocalMatch(seed)
     ticksWithNobody = 0
     // Les positions d'avant repartent des départs. Sans cela, la première image ferait glisser
     // le joueur depuis l'endroit où il a été éliminé jusqu'à son coin.

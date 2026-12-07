@@ -101,13 +101,15 @@ describe('startLocalGame', () => {
     const hook = window.__ollaga?.game
 
     hook?.pause(true)
-    hook?.advance(60, 'right')
-    expect(hook?.state()).toContain('tick 60')
-    expect(hook?.state()).toContain('player 1: x=3.50 y=0.00 facing=right')
+    // Douze pas seulement : le joueur ne sort pas de sa zone de départ, la seule partie du
+    // terrain qui soit la même quelle que soit la graine tirée.
+    hook?.advance(12, 'right')
+    expect(hook?.state()).toContain('tick 12')
+    expect(hook?.state()).toContain('player 1: x=0.70 y=0.00 facing=right')
 
     nextFrame(1000)
     nextFrame(1040) // en pause, le temps ne passe pas
-    expect(hook?.state()).toContain('tick 60')
+    expect(hook?.state()).toContain('tick 12')
   })
 
   it("en pause, l'image montre l'état exact, sans lissage", () => {
@@ -182,5 +184,24 @@ describe('startLocalGame', () => {
     hook?.restart()
     expect(hook?.state()).toContain('tick 0')
     expect(hook?.state()).toContain('player 1: x=0.00 y=0.00 facing=down alive=true')
+  })
+
+  it('le crochet rejoue le même terrain avec la même graine', () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.restart(42)
+    const first = hook?.state()
+    expect(first).toContain('tick 0 seed 42')
+    hook?.restart(42)
+    expect(hook?.state()).toBe(first)
+    hook?.restart(43)
+    expect(hook?.state()).not.toBe(first)
+  })
+
+  it('tire la graine de chaque partie au hasard', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    game = startLocalGame(canvas)
+    expect(window.__ollaga?.game?.state()).toContain('seed 2147483648') // 0,5 × 2³²
+    random.mockRestore()
   })
 })

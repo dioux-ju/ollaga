@@ -5,10 +5,11 @@ import { type Slot } from '../arena'
 import { bombAt, burnFuses, placeBomb, type Bomb } from '../bombs'
 import { createMatch, type MatchState } from '../match'
 import { FUSE_TICKS, STARTING_RANGE } from '../settings'
-import { firstPlayer, play } from './helpers'
+import { firstPlayer, noBlocks, play } from './helpers'
 
 /** Une partie sur un petit terrain de 5 × 5 : le joueur 1 est en haut à gauche, en (0, 0). */
-const open = (slots: Slot[] = [1]): MatchState => createMatch({ width: 5, height: 5, slots })
+const open = (slots: Slot[] = [1]): MatchState =>
+  createMatch({ width: 5, height: 5, slots, ...noBlocks })
 
 describe('placeBomb', () => {
   it('pose la bombe sur la case du joueur, avec sa portée et une mèche entière', () => {

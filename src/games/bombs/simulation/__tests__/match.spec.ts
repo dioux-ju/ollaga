@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { BLOCK } from '../arena'
 import { type Direction } from '../movement'
 import { advance, createMatch, describeState, type MatchState } from '../match'
+import { noBlocks, play } from './helpers'
 
-const classic = { width: 13, height: 11 }
+/** La grille classique, sans bloc : les blocs ont leurs propres tests, en fin de fichier. */
+const classic = { width: 13, height: 11, ...noBlocks }
 
 describe('createMatch', () => {
   it('pose chaque joueur sur le départ de sa place, tourné vers le bas', () => {
@@ -79,7 +81,7 @@ describe('advance', () => {
     [40, 'left'],
     [70, null],
   ]
-  function play(state: MatchState): void {
+  function replay(state: MatchState): void {
     advance(state, [{ direction: null, bomb: true }])
     for (const [ticks, direction] of SEQUENCE) {
       for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: false }])
@@ -89,27 +91,27 @@ describe('advance', () => {
   it('rejoue exactement la même partie avec les mêmes commandes', () => {
     const one = createMatch({ ...classic, slots: [1] })
     const other = createMatch({ ...classic, slots: [1] })
-    play(one)
-    play(other)
+    replay(one)
+    replay(other)
     expect(JSON.stringify(other)).toBe(JSON.stringify(one))
   })
 
   it("reprend à l'identique après un aller-retour en JSON", () => {
     const state = createMatch({ ...classic, slots: [1] })
-    play(state)
+    replay(state)
     const copy = JSON.parse(JSON.stringify(state)) as MatchState
-    play(state)
-    play(copy)
+    replay(state)
+    replay(copy)
     expect(JSON.stringify(copy)).toBe(JSON.stringify(state))
   })
 })
 
 describe('describeState', () => {
   it('dessine le terrain et liste les joueurs', () => {
-    const state = createMatch({ width: 5, height: 5, slots: [1] })
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
     expect(describeState(state)).toBe(
       [
-        'tick 0',
+        'tick 0 seed 1',
         '1....',
         '.#.#.',
         '.....',
@@ -121,12 +123,12 @@ describe('describeState', () => {
   })
 
   it('dessine une bombe et la décrit', () => {
-    const state = createMatch({ width: 5, height: 5, slots: [1] })
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
     advance(state, [{ direction: null, bomb: true }])
     for (let i = 0; i < 20; i++) advance(state, [{ direction: 'right', bomb: false }])
     expect(describeState(state)).toBe(
       [
-        'tick 21',
+        'tick 21 seed 1',
         'o1...',
         '.#.#.',
         '.....',
@@ -139,7 +141,7 @@ describe('describeState', () => {
   })
 
   it('dessine les blocs et les flammes', () => {
-    const state = createMatch({ width: 5, height: 5, slots: [1] })
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
     state.arena.tiles[2] = BLOCK // la case (2, 0)
     state.flames.push({ x: 0, y: 2, ticksLeft: 30 })
     const lines = describeState(state).split('\n')
@@ -148,11 +150,53 @@ describe('describeState', () => {
   })
 
   it('ne dessine plus un joueur éliminé, et le dit sur sa ligne', () => {
-    const state = createMatch({ width: 5, height: 5, slots: [1] })
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
     const player = state.players[0]
     if (player) player.alive = false
     const lines = describeState(state).split('\n')
     expect(lines[1]).toBe('.....')
     expect(lines[6]).toBe('player 1: x=0.00 y=0.00 facing=down alive=false')
   })
+})
+
+describe('les blocs dans la partie', () => {
+  /** Le nombre de blocs sur le terrain d'une partie. */
+  const blocksOf = (state: MatchState): number =>
+    state.arena.tiles.filter((tile) => tile === BLOCK).length
+
+  it('tire 76 blocs sur la grille classique, et garde la graine', () => {
+    const state = createMatch({ width: 13, height: 11, slots: [1], seed: 42 })
+    expect(state.seed).toBe(42)
+    expect(blocksOf(state)).toBe(76)
+    expect(describeState(state)).toContain('tick 0 seed 42')
+  })
+
+  it('même graine, même partie ; autre graine, autre terrain', () => {
+    const create = (seed: number): MatchState =>
+      createMatch({ width: 13, height: 11, slots: [1], seed })
+    expect(JSON.stringify(create(42))).toBe(JSON.stringify(create(42)))
+    expect(create(43).arena.tiles).not.toEqual(create(42).arena.tiles)
+  })
+
+  it.each([
+    [1, 'right', 'left', 'down'],
+    [2, 'left', 'right', 'up'],
+    [3, 'left', 'right', 'down'],
+    [4, 'right', 'left', 'up'],
+  ] as const)(
+    "place %i : on peut poser une première bombe et s'abriter",
+    (slot, away, back, shelter) => {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const state = createMatch({ width: 13, height: 11, slots: [slot], seed })
+        play(state, 18, away) // jusqu'à la case voisine
+        play(state, 1, null, true) // la bombe
+        play(state, 36, back) // retour au coin
+        play(state, 18, shelter) // l'autre case voisine, derrière le coin
+        play(state, 160) // l'explosion, puis les flammes
+        expect(state.players[0]?.alive).toBe(true)
+        expect(state.bombs).toEqual([])
+        expect(state.flames).toEqual([])
+      }
+    },
+  )
 })
