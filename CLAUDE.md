@@ -14,8 +14,9 @@ La carte du projet est dans `README.md`.
 
 En développement seulement (absents du site construit), depuis la console :
 
-- `window.__ollaga.game` : `pause(true)`, `advance(60, 'right')`, `state()` (la partie en texte),
-  pour contrôler des positions exactes plutôt qu'une impression ;
+- `window.__ollaga.game` : `pause(true)`, `advance(60, 'right', true)` (le troisième argument
+  demande une bombe au premier pas), `state()` (la partie en texte), `restart(42)` (même graine,
+  même terrain), pour contrôler des positions exactes plutôt qu'une impression ;
 - `window.__ollaga.activeScenes` : doit valoir 0 hors d'un jeu.
 
 ## Documents

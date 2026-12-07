@@ -4,7 +4,9 @@ Des jeux rétro à plusieurs, directement dans le navigateur. Les joueurs se con
 pair-à-pair, sans serveur de jeu. Projet personnel, pour jouer entre amis et pour apprendre.
 
 Le premier jeu, un jeu de bombes de 1 à 4 joueurs, est en construction. Pour l'instant : un
-terrain, et un joueur qu'on déplace au clavier (flèches ou ZQSD).
+terrain couvert de blocs tirés au sort, un joueur qu'on déplace au clavier (flèches ou ZQSD), et
+des bombes qu'il pose avec Espace. Elles explosent en croix, cassent les blocs et éliminent le
+joueur pris dans leurs flammes.
 
 ## Jouer
 
@@ -55,23 +57,28 @@ Trois couches qui ne se mélangent pas. La **simulation** calcule : elle connaî
 n'affiche rien. Le **rendu** dessine l'état qu'on lui donne, sans rien décider. Un petit
 **branchement** les relie au clavier et au temps. Les chemins partent de `src/games/bombs/`.
 
-| Emplacement              | Rôle                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------ |
-| `simulation/`            | les règles, en TypeScript pur : ni Vue, ni Three.js, ni page, ni horloge       |
-| `simulation/settings.ts` | tous les réglages de jeu : vitesse, pas de temps, tailles de grille            |
-| `simulation/arena.ts`    | la grille : piliers, mur d'enceinte, coin de départ de chaque joueur           |
-| `simulation/movement.ts` | la règle de déplacement d'un joueur, aide au virage comprise                   |
-| `simulation/match.ts`    | l'état d'une partie ; la faire avancer d'un pas ; la décrire en texte          |
-| `rendering/`             | l'affichage 3D (Three.js) ; ce dossier ne connaît pas Vue                      |
-| `rendering/framing.ts`   | placer la caméra pour que tout le terrain tienne à l'écran                     |
-| `rendering/gameScene.ts` | le sol, les piliers, le mur, les joueurs, les lumières                         |
-| `localGame.ts`           | le branchement : à chaque image, jouer les pas dus puis demander le dessin     |
-| `loop.ts`                | le temps : le convertir en pas fixes ; appeler une fonction à chaque image     |
-| `keyboard.ts`            | les touches tenues, traduites en une commande                                  |
-| `views/`, `composables/` | l'écran du jeu, et ce qui le relie au reste : démarrer, arrêter, dire l'erreur |
+| Emplacement              | Rôle                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `simulation/`            | les règles, en TypeScript pur : ni Vue, ni Three.js, ni page, ni horloge        |
+| `simulation/settings.ts` | tous les réglages de jeu : vitesse, pas de temps, bombes, blocs, grilles        |
+| `simulation/arena.ts`    | la grille : piliers, mur d'enceinte, départs, tirage des blocs cassables        |
+| `simulation/random.ts`   | le hasard à graine : la même graine redonne les mêmes tirages                   |
+| `simulation/movement.ts` | la règle de déplacement d'un joueur : aide au virage, bombes qui font obstacle  |
+| `simulation/bombs.ts`    | une bombe : la poser selon la règle, raccourcir sa mèche                        |
+| `simulation/blast.ts`    | l'explosion : flammes en croix, blocs détruits, réaction en chaîne, élimination |
+| `simulation/match.ts`    | l'état d'une partie ; la faire avancer d'un pas ; la décrire en texte           |
+| `rendering/`             | l'affichage 3D (Three.js) ; ce dossier ne connaît pas Vue                       |
+| `rendering/framing.ts`   | placer la caméra pour que tout le terrain tienne à l'écran                      |
+| `rendering/instances.ts` | poser des copies d'une même forme sur des cases, fixes ou changeantes           |
+| `rendering/gameScene.ts` | le terrain, les blocs, les bombes, les flammes, les joueurs, les lumières       |
+| `localGame.ts`           | le branchement : tirer la graine ; à chaque image, jouer les pas et dessiner    |
+| `loop.ts`                | le temps : le convertir en pas fixes ; appeler une fonction à chaque image      |
+| `keyboard.ts`            | les touches tenues et la frappe d'Espace, traduites en une commande             |
+| `views/`, `composables/` | l'écran du jeu, et ce qui le relie au reste : démarrer, arrêter, dire l'erreur  |
 
 Une règle ESLint (`ollaga/pure-simulation`) interdit à `simulation/` d'importer Vue, Three.js ou
-un fichier d'un autre dossier, et d'utiliser la page, l'horloge ou `Math.random`.
+un fichier d'un autre dossier, et d'utiliser la page, l'horloge ou `Math.random`. Le hasard y
+passe par une graine (`simulation/random.ts`), tirée hors de la simulation, dans `localGame.ts`.
 
 ## Je veux changer…
 
@@ -85,10 +92,14 @@ Dans le jeu de bombes (`src/games/bombs/`) :
 
 - **La vitesse, l'aide au virage, les tailles de grille** : `simulation/settings.ts`. Tous les
   réglages de jeu sont là, et nulle part ailleurs.
-- **Les touches** : `keyboard.ts`.
-- **Les couleurs, la hauteur des piliers, la forme du joueur** : les constantes en tête de
-  `rendering/gameScene.ts`.
+- **La mèche, la portée, le nombre de bombes au départ, la durée des flammes, la densité des
+  blocs** : `simulation/settings.ts` aussi.
+- **Les touches**, celle de la bombe comprise : `keyboard.ts`.
+- **Les couleurs et les tailles** (piliers, blocs, bombes, flammes, forme du joueur) : les
+  constantes en tête de `rendering/gameScene.ts`.
 - **La caméra** (inclinaison, champ de vision, marge autour du terrain) : `rendering/framing.ts`.
+- **Le délai avant qu'une partie reparte** après l'élimination : `RESTART_DELAY_TICKS`, en tête de
+  `localGame.ts`. Cette relance est provisoire, en attendant les manches.
 
 ## Glossaire
 
@@ -105,6 +116,14 @@ Dans le jeu de bombes (`src/games/bombs/`) :
   quand il tourne un peu trop tôt ou un peu trop tard.
 - **Lissage de l'image** : entre deux pas, le joueur est dessiné entre ses deux dernières
   positions. Le mouvement reste fluide sur un écran qui affiche plus de 60 images par seconde.
+- **Mèche** (`fuse`) : le temps entre la pose d'une bombe et son explosion (2,5 secondes), compté
+  en pas.
+- **Réaction en chaîne** : une bombe touchée par une flamme explose aussitôt, sans attendre la fin
+  de sa mèche.
+- **Zone de départ** (`spawn zone`) : le coin de départ d'un joueur et ses deux cases voisines.
+  Aucun bloc n'y est posé : on peut ainsi poser sa première bombe et s'en abriter.
+- **Graine** (`seed`) : le nombre de départ du tirage au sort. La même graine redonne le même
+  terrain : une partie se désigne par ce nombre, et se rejoue.
 
 Le glossaire complet est à la fin de la
 [spec du jeu de bombes](docs/superpowers/specs/2026-12-03-jeu-de-bombes-design.md#glossaire).
@@ -125,17 +144,32 @@ correspond toujours au même mot anglais.
 | terrain                                        | `arena`                               |
 | grille                                         | `grid`                                |
 | case                                           | `tile`                                |
-| vide, mur, pilier                              | `EMPTY`, `WALL`, `PILLAR`             |
+| vide, mur, pilier, bloc (cassable)             | `EMPTY`, `WALL`, `PILLAR`, `BLOCK`    |
 | case libre (où l'on peut marcher)              | `walkable`                            |
 | couloir                                        | `corridor`                            |
 | joueur                                         | `player`                              |
 | place (le numéro d'un joueur dans la partie)   | `slot`                                |
 | point de départ                                | `spawnPoint`                          |
+| zone de départ                                 | `isInSpawnZone`                       |
 | regard (la direction où le joueur est tourné)  | `facing`                              |
 | haut, bas, gauche, droite                      | `'up'`, `'down'`, `'left'`, `'right'` |
 | commande (ce qu'un joueur demande pour un pas) | `command`                             |
 | déplacer                                       | `move`                                |
 | aide au virage                                 | `CORNER_TOLERANCE`                    |
+| bombe                                          | `bomb`                                |
+| mèche                                          | `fuse`                                |
+| poser (une bombe)                              | `place`                               |
+| poseur (à qui est la bombe)                    | `owner`                               |
+| nombre de bombes à la fois                     | `bombCapacity`                        |
+| portée                                         | `range`                               |
+| de départ (une valeur)                         | `STARTING_…`                          |
+| explosion ; exploser                           | `blast` ; `explode`                   |
+| flamme                                         | `flame`                               |
+| pas restants (d'une flamme)                    | `ticksLeft`                           |
+| en vie ; éliminer                              | `alive` ; `eliminate`                 |
+| hasard, tirage                                 | `random`                              |
+| graine                                         | `seed`                                |
+| densité (de blocs)                             | `density`                             |
 | pas fixe                                       | `FixedTimestep`                       |
 | réserve de temps                               | `accumulator`                         |
 | image (une image affichée à l'écran)           | `frame`                               |
@@ -148,7 +182,9 @@ correspond toujours au même mot anglais.
 | champ de vision                                | `FOV`                                 |
 | inclinaison                                    | `tilt`                                |
 | pion (le dessin d'un joueur)                   | `pawn`                                |
+| copies changeantes (d'une même forme)          | `createDynamicInstances`              |
 | crochet de la console (outil de développement) | `hook`                                |
+| relancer (la partie)                           | `restart`                             |
 | adresse                                        | `address`                             |
 | accueil                                        | `home`                                |
 | vue                                            | `view`                                |
