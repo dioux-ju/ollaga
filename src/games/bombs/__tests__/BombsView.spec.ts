@@ -76,6 +76,34 @@ describe('BombsView', () => {
         speed: 3.5,
       })
     })
+
+    it.each([
+      ['win', 'Victoire !'],
+      ['loss', 'Défaite'],
+      ['tie', 'Match nul'],
+      ['training', 'Entraînement terminé'],
+    ] as const)("issue %s : affiche « %s » par-dessus l'image", async (outcome, title) => {
+      mockGame()
+      const view = mount(BombsView)
+
+      await sendSummary(summaryWith({ outcome }))
+
+      expect(view.get('.bombs__result').text()).toContain(title)
+      expect(view.get('.bombs__result').text()).toContain('Nouvelle partie dans un instant…')
+      expect(view.find('canvas').exists()).toBe(true) // l'image reste dessous
+    })
+
+    it("n'affiche aucun résultat tant que la partie dure, et le retire à la partie suivante", async () => {
+      mockGame()
+      const view = mount(BombsView)
+
+      await sendSummary(summaryWith())
+      expect(view.find('.bombs__result').exists()).toBe(false)
+      await sendSummary(summaryWith({ outcome: 'tie' }))
+      expect(view.find('.bombs__result').exists()).toBe(true)
+      await sendSummary(summaryWith())
+      expect(view.find('.bombs__result').exists()).toBe(false)
+    })
   })
 
   describe('quand la 3D ne peut pas démarrer', () => {
