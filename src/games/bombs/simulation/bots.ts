@@ -12,17 +12,20 @@
 //   1. il dresse la carte du danger : les cases qu'une bombe posée touchera en explosant, et
 //      celles qui brûlent déjà ;
 //   2. si sa case est dangereuse, il fuit vers la case sûre la plus proche ;
-//   3. sinon, il se cale au centre de sa case.
+//   3. sinon, si une de ses bombes est posée, il attend qu'elle explose : une bombe à la fois ;
+//   4. sinon, il creuse : il va à la case la plus proche qui touche un bloc, et y pose sa bombe.
+//      Il ne choisit qu'une case d'où il aura le temps de rejoindre un abri.
+// Quand il n'a rien à faire, il se cale au centre de sa case.
 //
 // Il ne compte pas le temps : une case est dangereuse ou ne l'est pas, quelle que soit la mèche
 // qui reste à la bombe. C'est voulu (des bots « ultra simples »), et c'est par là qu'on les bat.
 //
 // La case d'un bot est celle de son centre, sa position arrondie : la même règle que pour poser
 // une bombe ou être touché par une flamme.
-import { EMPTY, type Arena } from './arena'
+import { BLOCK, EMPTY, type Arena } from './arena'
 import { forEachBlastTile } from './blast'
 import type { Command, MatchState, Player } from './match'
-import { TICK_DURATION } from './settings'
+import { BOT_SAFETY_MARGIN_TICKS, FUSE_TICKS, TICK_DURATION, TICKS_PER_SECOND } from './settings'
 
 // --- Les commandes -------------------------------------------------------------------------
 //
@@ -31,6 +34,9 @@ import { TICK_DURATION } from './settings'
 
 /** La commande de celui qui ne demande rien. */
 const IDLE: Command = { direction: null, bomb: false }
+
+/** La commande de celui qui pose une bombe sous lui, sans bouger. */
+const PLACE_BOMB: Command = { direction: null, bomb: true }
 
 const MOVE_UP: Command = { direction: 'up', bomb: false }
 const MOVE_DOWN: Command = { direction: 'down', bomb: false }
@@ -85,6 +91,10 @@ let danger = new Uint8Array(0)
 let closed = new Uint8Array(0)
 /** Le parcours fait depuis la case du bot. */
 let paths = createSearch(0)
+/** Pour chaque case : 1 si l'explosion de la bombe que le bot songe à poser la toucherait. */
+let blast = new Uint8Array(0)
+/** Le parcours fait depuis un poste, à la recherche d'un abri. */
+let shelters = createSearch(0)
 
 /** Met la mémoire de travail à la taille de ce terrain, et l'efface. */
 function prepareWorkspace(arena: Arena): void {
@@ -95,6 +105,8 @@ function prepareWorkspace(arena: Arena): void {
     danger = new Uint8Array(size)
     closed = new Uint8Array(size)
     paths = createSearch(size)
+    blast = new Uint8Array(size)
+    shelters = createSearch(size)
   }
   width = arena.width
   danger.fill(0)
@@ -115,9 +127,14 @@ export function decideBot(state: MatchState, bot: Player): Command {
 
   const tile = Math.round(bot.y) * width + Math.round(bot.x)
 
+  // Sa case est dangereuse : il fuit. Sans issue, il ne bouge pas.
   if (danger[tile] === 1) return flee(state.arena, tile) ?? settle(bot)
 
-  return settle(bot)
+  // Une de ses bombes est posée : il attend à l'abri qu'elle explose.
+  if (hasPlacedBomb(state, bot)) return settle(bot)
+
+  // Il est libre : il creuse. Sans bloc à sa portée, il attend.
+  return dig(state.arena, bot, tile) ?? settle(bot)
 }
 
 /**
@@ -206,6 +223,88 @@ function settle(bot: Player): Command {
   return IDLE
 }
 
+// --- Creuser ---------------------------------------------------------------------------------
+
+/** Vrai si une bombe de ce bot est posée sur le terrain. */
+function hasPlacedBomb(state: MatchState, bot: Player): boolean {
+  for (const bomb of state.bombs) {
+    if (bomb.owner === bot.slot) return true
+  }
+  return false
+}
+
+/**
+ * Ce qu'il faut demander pour creuser : poser la bombe si le bot est à son poste, sinon le
+ * premier pas vers ce poste. `null` s'il n'y a aucun poste à sa portée.
+ *
+ * Un poste est une case qui touche un bloc, et d'où le bot aura le temps de s'abriter une fois
+ * la bombe posée. Il prend le plus proche, et n'y va que par des cases sûres : il ne met jamais
+ * le pied sur une case dangereuse pour rejoindre un bloc.
+ *
+ * @param start la case du bot
+ */
+function dig(arena: Arena, bot: Player, start: number): Command | null {
+  // Le calque du danger sert de barrière : une bombe, une flamme ou une case qu'une explosion
+  // touchera, le parcours n'y passe pas.
+  const count = searchFrom(arena, start, danger, paths)
+  const maxDistance = maxShelterDistance(bot)
+
+  // De la case la plus proche à la plus lointaine, celle du bot comprise.
+  for (let i = 0; i < count; i++) {
+    const tile = paths.queue[i] ?? 0
+    if (!touchesBlock(arena, tile)) continue
+    if (!hasShelter(arena, tile, bot.range, maxDistance)) continue
+
+    return tile === start ? PLACE_BOMB : (MOVES[paths.firstMove[tile] ?? 0] ?? null)
+  }
+  return null
+}
+
+/** Vrai si l'une des quatre voisines de cette case est un bloc. */
+function touchesBlock(arena: Arena, tile: number): boolean {
+  for (let move = 0; move < MOVES.length; move++) {
+    const neighbor = neighborOf(arena, tile, move)
+    if (neighbor !== -1 && arena.tiles[neighbor] === BLOCK) return true
+  }
+  return false
+}
+
+/**
+ * Le plus long chemin, en cases, que ce bot accepte entre son poste et son abri.
+ *
+ * C'est ce qu'il parcourt à sa vitesse pendant la mèche, moins une marge de sécurité, moins
+ * une case : au moment de poser, il peut être à cheval sur la case d'avant, donc à une
+ * demi-case du centre du poste, du mauvais côté.
+ */
+function maxShelterDistance(bot: Player): number {
+  const ticks = FUSE_TICKS - BOT_SAFETY_MARGIN_TICKS
+  // On divise par le nombre de pas par seconde, au lieu de multiplier par la durée d'un pas :
+  // le compte tombe juste (7 cases, et non 6,9999…, à la vitesse de départ).
+  return Math.floor((ticks * bot.speed) / TICKS_PER_SECOND) - 1
+}
+
+/**
+ * Vrai si, une bombe de cette portée posée sur `spot`, le bot aurait un abri : une case sûre
+ * que son explosion ne touche pas, à `maxDistance` cases au plus, par un chemin de cases sûres.
+ */
+function hasShelter(arena: Arena, spot: number, range: number, maxDistance: number): boolean {
+  // Les cases que toucherait cette bombe, demandées à la règle elle-même.
+  blast.fill(0)
+  forEachBlastTile(arena, spot % width, Math.floor(spot / width), range, markBlast)
+
+  const count = searchFrom(arena, spot, danger, shelters, maxDistance)
+  // On saute le rang 0 : c'est le poste lui-même, sous la bombe.
+  for (let i = 1; i < count; i++) {
+    if (blast[shelters.queue[i] ?? 0] === 0) return true
+  }
+  return false
+}
+
+/** Note que l'explosion de la bombe envisagée toucherait la case (x, y). */
+function markBlast(x: number, y: number): void {
+  blast[y * width + x] = 1
+}
+
 // --- Le parcours en largeur ------------------------------------------------------------------
 
 /**
@@ -224,9 +323,17 @@ function settle(bot: Player): Command {
  * @param start la case de départ
  * @param blocked pour chaque case : 1 si le parcours ne doit pas y passer
  * @param search où noter le résultat
+ * @param maxDistance le parcours ne va pas plus loin que ce nombre de cases ; sans lui, il va
+ *   partout où il peut
  * @returns le nombre de cases atteintes, départ compris : les premières de `search.queue`
  */
-function searchFrom(arena: Arena, start: number, blocked: Uint8Array, search: Search): number {
+function searchFrom(
+  arena: Arena,
+  start: number,
+  blocked: Uint8Array,
+  search: Search,
+  maxDistance = Infinity,
+): number {
   const { queue, distance, firstMove } = search
   distance.fill(-1)
 
@@ -238,6 +345,11 @@ function searchFrom(arena: Arena, start: number, blocked: Uint8Array, search: Se
   // celles d'après attendent. La file s'allonge pendant qu'on la lit.
   for (let head = 0; head < count; head++) {
     const tile = queue[head] ?? 0
+    /** La distance des voisines de cette case, si on les atteint par elle. */
+    const next = (distance[tile] ?? 0) + 1
+    // Les cases sont visitées de la plus proche à la plus lointaine : si les voisines de
+    // celle-ci sont trop loin, celles de toutes les suivantes le sont aussi.
+    if (next > maxDistance) break
 
     for (let move = 0; move < MOVES.length; move++) {
       const neighbor = neighborOf(arena, tile, move)
@@ -245,7 +357,7 @@ function searchFrom(arena: Arena, start: number, blocked: Uint8Array, search: Se
       if (distance[neighbor] !== -1) continue // déjà vue, par un chemin au moins aussi court
       if (arena.tiles[neighbor] !== EMPTY || blocked[neighbor] === 1) continue
 
-      distance[neighbor] = (distance[tile] ?? 0) + 1
+      distance[neighbor] = next
       // Le premier pas se décide en quittant le départ ; plus loin, on le recopie de case en case.
       firstMove[neighbor] = tile === start ? move : (firstMove[tile] ?? 0)
       queue[count] = neighbor

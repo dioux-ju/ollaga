@@ -1,10 +1,20 @@
 // Tests des bots : ce qu'ils décident, et qu'ils y survivent.
 import { describe, expect, it } from 'vitest'
 
-import { BLOCK } from '../arena'
+import { BLOCK, EMPTY, tileAt } from '../arena'
 import { decideBot, fillBotCommands } from '../bots'
 import { advance, createMatch, type Command, type MatchState } from '../match'
-import { BASE_SPEED, FLAME_TICKS, FUSE_TICKS, MAX_SPEED, TICK_DURATION } from '../settings'
+import {
+  BASE_SPEED,
+  FLAME_TICKS,
+  FUSE_TICKS,
+  GRID_SIZES,
+  MATCH_TICKS,
+  MAX_RANGE,
+  MAX_SPEED,
+  TICK_DURATION,
+  TICKS_PER_SECOND,
+} from '../settings'
 import { bomb, burnTile, firstPlayer, noBlocks, play, playerOf, setTile } from './helpers'
 
 /** Ce que rend un bot qui ne demande rien. */
@@ -115,4 +125,118 @@ describe('decideBot : fuir', () => {
     expect(Math.abs(bot.y - 1)).toBeLessThan(BASE_SPEED * TICK_DURATION)
     expect(decideBot(state, bot)).toEqual(IDLE)
   })
+})
+
+describe('decideBot : creuser', () => {
+  /** Le terrain du bot seul, avec un bloc sur la rangée du haut, à quatre cases de lui. */
+  function withBlock(): MatchState {
+    const state = loneBot()
+    setTile(state, 4, 0, BLOCK)
+    return state
+  }
+
+  it('il marche vers la case la plus proche qui touche un bloc', () => {
+    const state = withBlock()
+    expect(decideBot(state, firstPlayer(state))).toEqual({ direction: 'right', bomb: false })
+  })
+
+  it('arrivé à côté du bloc, il pose sa bombe', () => {
+    const state = withBlock()
+    firstPlayer(state).x = 3
+    expect(decideBot(state, firstPlayer(state))).toEqual({ direction: null, bomb: true })
+  })
+
+  it("enfermé entre deux blocs, il ne pose pas : il n'aurait nulle part où s'abriter", () => {
+    const state = loneBot()
+    setTile(state, 1, 0, BLOCK)
+    setTile(state, 0, 1, BLOCK)
+    expect(decideBot(state, firstPlayer(state))).toEqual(IDLE)
+  })
+
+  it('un abri trop loin pour la mèche ne compte pas', () => {
+    // La rangée du haut de la grille classique, fermée par des blocs : un couloir de 13 cases
+    // sans sortie. Le bot est à un bout, à la place 3.
+    const state = createMatch({ ...GRID_SIZES.classic, slots: [3], bots: [3], ...noBlocks })
+    for (const x of [0, 2, 4, 6, 8, 10, 12]) setTile(state, x, 1, BLOCK)
+    const bot = firstPlayer(state)
+
+    bot.range = MAX_RANGE // ses flammes rempliraient huit cases du couloir : l'abri est à neuf
+    expect(decideBot(state, bot)).toEqual(IDLE)
+
+    bot.range = 2 // l'abri est à trois cases : il a le temps
+    expect(decideBot(state, bot)).toEqual({ direction: null, bomb: true })
+  })
+
+  it("une bombe à la fois : tant que la sienne n'a pas explosé, il attend", () => {
+    const state = withBlock()
+    state.bombs.push({ x: 6, y: 6, owner: 1, range: 1, fuse: 100 }) // la sienne, loin de tout
+    expect(decideBot(state, firstPlayer(state))).toEqual(IDLE)
+  })
+
+  it("la bombe d'un autre ne l'empêche pas d'avancer", () => {
+    const state = withBlock()
+    state.bombs.push(bomb(6, 6, 1, 100)) // celle de la place 2, loin de tout
+    expect(decideBot(state, firstPlayer(state))).toEqual({ direction: 'right', bomb: false })
+  })
+
+  it('il ne met pas le pied sur une case dangereuse pour rejoindre un bloc : il attend', () => {
+    const state = withBlock()
+    // Ses flammes couperont la rangée du haut et la colonne de gauche.
+    state.bombs.push(bomb(2, 2, 2, 100))
+    expect(decideBot(state, firstPlayer(state))).toEqual(IDLE)
+  })
+
+  it('il casse le bloc sans y laisser la vie', () => {
+    const state = withBlock()
+    letBotsPlay(state, 400)
+    expect(tileAt(state.arena, 4, 0)).toBe(EMPTY)
+    expect(firstPlayer(state).alive).toBe(true)
+  })
+})
+
+describe('le critère de la spec : un bot seul survit deux minutes', () => {
+  const TWO_MINUTES = 2 * 60 * TICKS_PER_SECOND
+
+  /** Le nombre de blocs encore debout. */
+  const countBlocks = (state: MatchState): number =>
+    state.arena.tiles.filter((tile) => tile === BLOCK).length
+
+  it.each(Array.from({ length: 20 }, (_, index) => index + 1))(
+    'graine %i : il est en vie, et il a creusé',
+    (seed) => {
+      const state = createMatch({ ...GRID_SIZES.classic, slots: [1], bots: [1], seed })
+      const blocks = countBlocks(state)
+
+      letBotsPlay(state, TWO_MINUTES)
+
+      expect(firstPlayer(state).alive).toBe(true)
+      // Un bot qui ne ferait rien survivrait aussi : celui-ci doit avoir travaillé.
+      expect(blocks - countBlocks(state)).toBeGreaterThanOrEqual(10)
+    },
+  )
+
+  it.each([1, 2, 3])('graine %i, vitesse et portée au maximum : il survit', (seed) => {
+    const state = createMatch({ ...GRID_SIZES.classic, slots: [1], bots: [1], seed })
+    Object.assign(firstPlayer(state), { speed: MAX_SPEED, range: MAX_RANGE })
+
+    letBotsPlay(state, TWO_MINUTES)
+
+    expect(firstPlayer(state).alive).toBe(true)
+  })
+})
+
+describe('des bots ensemble', () => {
+  it.each([1, 2, 3, 4, 5])(
+    'graine %i : trois bots et un joueur immobile, la partie va à son terme',
+    (seed) => {
+      const state = createMatch({
+        ...GRID_SIZES.classic,
+        slots: [1, 2, 3, 4],
+        bots: [2, 3, 4],
+        seed,
+      })
+      letBotsPlay(state, MATCH_TICKS)
+      expect(state.result).not.toBeNull()
+    },
+  )
 })

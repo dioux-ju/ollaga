@@ -378,4 +378,29 @@ describe('startLocalGame', () => {
     nextFrame(1000)
     expect(onSummary).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'loss' }))
   })
+
+  it('les bots jouent pendant la partie : en dix secondes, des blocs ont disparu', () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    /** Le nombre de blocs dans le texte de la partie : `+`, ou la lettre du bonus caché. */
+    const countBlocks = (): number =>
+      (
+        hook
+          ?.state()
+          .split('\n')
+          .slice(1, 12)
+          .join('')
+          .match(/[+BRS]/g) ?? []
+      ).length
+
+    hook?.restart(42)
+    const blocks = countBlocks()
+
+    let time = 1000
+    nextFrame(time)
+    for (let i = 0; i < 200; i++) nextFrame((time += 50)) // 600 pas ; le joueur ne touche à rien
+
+    expect(countBlocks()).toBeLessThan(blocks)
+    expect(hook?.state()).toContain('player 1: x=0.00 y=0.00 facing=down alive=true')
+  })
 })

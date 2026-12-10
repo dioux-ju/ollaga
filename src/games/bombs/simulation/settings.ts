@@ -97,3 +97,12 @@ export const RESULT_DISPLAY_DURATION = 3
 
 /** La même durée, en pas de simulation (180). */
 export const RESULT_DISPLAY_TICKS = Math.round(RESULT_DISPLAY_DURATION * TICKS_PER_SECOND)
+
+/**
+ * Marge de sécurité d'un bot, en secondes : il ne pose une bombe que s'il peut rejoindre un
+ * abri avec cette avance sur l'explosion.
+ */
+export const BOT_SAFETY_MARGIN = 0.5
+
+/** La même marge, en pas de simulation (30). */
+export const BOT_SAFETY_MARGIN_TICKS = Math.round(BOT_SAFETY_MARGIN * TICKS_PER_SECOND)
