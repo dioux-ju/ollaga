@@ -161,6 +161,7 @@ describe('startLocalGame', () => {
   it("laisse le résultat 3 secondes à l'écran, puis démarre une partie neuve qui ne garde rien de l'ancienne", () => {
     game = startLocalGame(canvas)
     const hook = window.__ollaga?.game
+    hook?.restart(undefined, 0) // aucun bot : un entraînement
 
     /** Le moment de la prochaine image. Les images se suivent à 50 ms : 3 pas chacune. */
     let time = 1000
@@ -214,7 +215,9 @@ describe('startLocalGame', () => {
   it("une fois le résultat tombé, l'image montre le joueur immobile, là où il s'est arrêté", () => {
     game = startLocalGame(canvas)
     const hook = window.__ollaga?.game
-    hook?.restart(42) // sur ce terrain, un bloc arrête le joueur au centre de la case (1, 0)
+    // Sans bot : un entraînement. Sur ce terrain, un bloc arrête le joueur au centre de la
+    // case (1, 0).
+    hook?.restart(42, 0)
     hook?.advance(MATCH_TICKS - 10, 'right') // il reste 10 pas au chrono
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }))
     nextFrame(1000) // première image : aucun pas
@@ -231,6 +234,7 @@ describe('startLocalGame', () => {
   it("une frappe d'Espace pendant l'affichage du résultat ne pose pas de bombe dans la partie suivante", () => {
     game = startLocalGame(canvas)
     const hook = window.__ollaga?.game
+    hook?.restart(undefined, 0) // aucun bot : un entraînement
     hook?.advance(1, null, true)
     hook?.advance(150 + 60) // éliminé, puis le résultat
 
@@ -250,6 +254,7 @@ describe('startLocalGame', () => {
   it("en pause, les 3 secondes du résultat ne s'écoulent pas", () => {
     game = startLocalGame(canvas)
     const hook = window.__ollaga?.game
+    hook?.restart(undefined, 0) // aucun bot : un entraînement
     hook?.advance(1, null, true)
     hook?.advance(150 + 60)
     hook?.pause(true)
@@ -319,6 +324,7 @@ describe('startLocalGame', () => {
     const onSummary = vi.fn<(summary: MatchSummary) => void>()
     game = startLocalGame(canvas, onSummary)
     const hook = window.__ollaga?.game
+    hook?.restart(undefined, 0) // aucun bot : un entraînement
     hook?.advance(1, null, true)
     hook?.advance(150 + 60) // éliminé, puis le résultat
 
@@ -335,39 +341,41 @@ describe('startLocalGame', () => {
     })
   })
 
-  it('le crochet lance une partie avec des mannequins immobiles', () => {
+  it('démarre une partie à quatre : le joueur à la place 1, trois bots aux autres', () => {
     game = startLocalGame(canvas)
-    const hook = window.__ollaga?.game
-    hook?.restart(42, 3)
-    expect(hook?.state()).toContain('player 3:')
-    expect(hook?.state()).not.toContain('player 4:')
-
-    hook?.advance(30, 'right') // seul le joueur local reçoit la commande
-    expect(hook?.state()).toContain('player 2: x=12.00 y=10.00 facing=down')
-    expect(hook?.state()).toContain('player 3: x=12.00 y=0.00 facing=down')
-
     nextFrame(1000)
     const [state, previous] = draw.mock.lastCall ?? []
-    expect(state?.players).toHaveLength(3)
-    expect(previous).toHaveLength(3)
-    expect(previous?.[1]).toEqual({ x: 12, y: 10 })
+    expect(state?.players.map((player) => player.bot)).toEqual([false, true, true, true])
+    expect(previous).toHaveLength(4)
   })
 
-  it('la partie neuve garde le nombre de joueurs ; le crochet peut revenir à un seul', () => {
+  it('le crochet choisit le nombre de bots, de 0 à 3, et le garde pour la suite', () => {
     game = startLocalGame(canvas)
     const hook = window.__ollaga?.game
-    hook?.restart(42, 2)
-    hook?.advance(1, null, true)
-    hook?.advance(150 + 60) // le joueur saute sur sa bombe : le mannequin gagne
-    expect(hook?.state()).toContain('result: winner 2')
-
-    let time = 1000
-    nextFrame(time)
-    for (let i = 0; i < 60; i++) nextFrame((time += 50)) // 180 pas : la partie neuve
-    expect(hook?.state()).toContain('tick 0 seed')
-    expect(hook?.state()).toContain('player 2:')
 
     hook?.restart(42, 1)
+    expect(hook?.state()).toContain('player 2:')
+    expect(hook?.state()).not.toContain('player 3:')
+    hook?.restart(42) // sans nombre : celui d'avant
+    expect(hook?.state()).not.toContain('player 3:')
+    hook?.restart(42, 0) // aucun bot : un entraînement
     expect(hook?.state()).not.toContain('player 2:')
+    hook?.restart(42, 9) // au plus trois
+    expect(hook?.state()).toContain('player 4:')
+    hook?.restart(42, Number.NaN) // une valeur absurde ne change rien
+    expect(hook?.state()).toContain('player 4:')
+  })
+
+  it('éliminé face aux bots : la partie se conclut une seconde plus tard, sur une défaite', () => {
+    const onSummary = vi.fn<(summary: MatchSummary) => void>()
+    game = startLocalGame(canvas, onSummary)
+    const hook = window.__ollaga?.game
+    hook?.restart(42)
+    hook?.advance(1, null, true) // le joueur pose sa bombe et reste dessus
+    hook?.advance(150 + 60)
+    expect(hook?.state()).toContain('result: winner 2 3 4')
+
+    nextFrame(1000)
+    expect(onSummary).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'loss' }))
   })
 })

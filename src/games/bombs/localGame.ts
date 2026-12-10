@@ -3,13 +3,14 @@
 // C'est le fichier de branchement. La simulation connaît les règles et ne dessine rien ; le
 // rendu dessine et ne connaît aucune règle ; le clavier et la boucle d'images ne savent rien du
 // jeu. Ici, on crée ces pièces et on les relie : à chaque image, on joue les pas de simulation
-// dus avec la commande du clavier, puis on demande le dessin.
+// dus avec la commande du clavier et celles des bots, puis on demande le dessin.
 import { createFixedTimestep, startLoop } from './loop'
 import { listenToKeyboard } from './keyboard'
 import { createGameScene } from './rendering/gameScene'
 import { SLOTS, type Slot } from './simulation/arena'
+import { fillBotCommands } from './simulation/bots'
 import type { Direction } from './simulation/movement'
-import { advance, createMatch, describeState } from './simulation/match'
+import { advance, createMatch, describeState, type Command } from './simulation/match'
 import {
   TICK_DURATION,
   MAX_TICKS_PER_FRAME,
@@ -19,8 +20,11 @@ import {
 } from './simulation/settings'
 import { createSummary, refreshSummary, type MatchSummary } from './summary'
 
-/** La place du joueur de cet ordinateur : la première. Les mannequins prennent les suivantes. */
+/** La place du joueur de cet ordinateur : la première. Les bots prennent les suivantes. */
 const LOCAL_SLOT: Slot = 1
+
+/** Le plus grand nombre de bots : toutes les places, sauf celle du joueur. */
+const MAX_BOT_COUNT = SLOTS.length - 1
 
 /** Ce que le jeu offre à celui qui l'a démarré. */
 export interface LocalGame {
@@ -44,10 +48,11 @@ export interface GameHook {
   advance(ticks: number, direction?: Direction | null, bomb?: boolean): void
   /**
    * Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là.
-   * Avec `playerCount` (de 2 à 4), des mannequins immobiles occupent les places suivantes : de
-   * quoi essayer la fin de partie. Ce nombre est gardé pour les parties d'après.
+   * Avec `botCount` (de 0 à 3), ce nombre de bots occupe les places suivantes ; 0 donne un
+   * entraînement, seul sur le terrain. Ce nombre est gardé pour les parties d'après. Une valeur
+   * qui n'est pas un nombre est ignorée.
    */
-  restart(seed?: number, playerCount?: number): void
+  restart(seed?: number, botCount?: number): void
 }
 
 /**
@@ -73,18 +78,23 @@ export function startLocalGame(
   onSummary?: (summary: MatchSummary) => void,
 ): LocalGame {
   /**
-   * Le nombre de joueurs des parties. Un seul, à la place 1 (le coin en haut à gauche), tant
-   * que le crochet de développement n'a pas demandé de mannequins.
+   * Le nombre de bots des parties : trois, un par coin restant. C'est provisoire : la salle
+   * d'attente laissera l'hôte en décider. D'ici là, seul le crochet de développement le change.
    */
-  let playerCount = 1
+  let botCount = MAX_BOT_COUNT
 
   /**
-   * Crée une partie neuve, avec le nombre de joueurs retenu.
+   * Crée une partie neuve : le joueur à la première place, les bots aux suivantes.
    *
    * @param seed la graine du terrain ; sans elle, on en tire une au hasard
    */
   const createLocalMatch = (seed: number = randomSeed()) =>
-    createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: SLOTS.slice(0, playerCount), seed })
+    createMatch({
+      ...GRID_SIZES[DEFAULT_GRID_SIZE],
+      slots: SLOTS.slice(0, 1 + botCount),
+      bots: SLOTS.slice(1, 1 + botCount),
+      seed,
+    })
 
   /** Une liste neuve des positions actuelles des joueurs. */
   const copyPositions = () => state.players.map((player) => ({ x: player.x, y: player.y }))
@@ -123,13 +133,39 @@ export function startLocalGame(
   let resultTicks = 0
 
   /**
+   * Les commandes du pas à jouer, une par joueur, dans l'ordre de `state.players` : celle du
+   * clavier au premier rang, celles des bots aux suivants. La liste est gardée d'un pas à l'autre
+   * et réécrite sur place.
+   */
+  const commands: Command[] = []
+
+  /**
+   * Joue un pas de la partie. C'est le seul endroit qui appelle `advance` : la boucle d'images
+   * et le crochet de développement passent tous les deux par ici, et font donc jouer les bots de
+   * la même façon.
+   *
+   * @param command ce que demande le joueur de cet ordinateur pour ce pas
+   */
+  function playTick(command: Command): void {
+    commands[0] = command
+    // Les bots décident en regardant la partie telle qu'elle est avant ce pas.
+    fillBotCommands(state, commands)
+    advance(state, commands)
+  }
+
+  /**
    * Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là.
    *
-   * @param count le nombre de joueurs voulu, de 1 à 4 ; sans lui, celui de la partie d'avant
+   * @param count le nombre de bots voulu, de 0 à 3 ; sans lui, ou si ce n'est pas un nombre,
+   *   celui de la partie d'avant
    */
   function restart(seed?: number, count?: number): void {
-    if (count !== undefined) playerCount = Math.min(Math.max(Math.round(count), 1), SLOTS.length)
+    if (count !== undefined && Number.isFinite(count)) {
+      botCount = Math.min(Math.max(Math.round(count), 0), MAX_BOT_COUNT)
+    }
     state = createLocalMatch(seed)
+    // Aucune commande de l'ancienne partie ne passe dans la neuve.
+    commands.length = 0
     resultTicks = 0
     // Les positions d'avant repartent des départs. Sans cela, la première image ferait glisser
     // le joueur depuis l'endroit où il a été éliminé jusqu'à son coin. La liste est refaite : le
@@ -167,7 +203,7 @@ export function startLocalGame(
         continue
       }
 
-      advance(state, [command])
+      playTick(command)
     }
 
     // La page n'est prévenue que si une valeur affichée a changé : une fois par seconde pour le
@@ -192,8 +228,8 @@ export function startLocalGame(
         // Cette avance ne relance jamais la partie d'elle-même : une vérification pas à pas ne
         // change pas de partie sans qu'on le demande. Une fois le résultat tombé, elle n'a plus
         // d'effet.
-        // Seul le joueur local reçoit une commande : les mannequins, eux, ne font rien.
-        for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: bomb && i === 0 }])
+        // La commande donnée est celle du joueur local ; les bots, eux, jouent comme d'habitude.
+        for (let i = 0; i < ticks; i++) playTick({ direction, bomb: bomb && i === 0 })
         // La position d'avant rejoint la position actuelle : la prochaine image montre
         // exactement l'état, sans glissement entre deux positions.
         savePositions()
