@@ -14,8 +14,8 @@
 //      6  . . . . . . 2
 import { describe, expect, it } from 'vitest'
 
-import { FLAME_TICKS } from '../settings'
-import { eliminatePlayers, explodeBombs, flameAt } from '../blast'
+import { FLAME_TICKS, GRID_SIZES } from '../settings'
+import { eliminatePlayers, explodeBombs, flameAt, forEachBlastTile } from '../blast'
 import { BLOCK, EMPTY, tileAt } from '../arena'
 import { advance, createMatch, describeState, type MatchState } from '../match'
 import { arena7, bomb, firstPlayer, noBlocks, play, setTile } from './helpers'
@@ -285,4 +285,45 @@ describe("l'élimination dans une partie", () => {
     play(state, 26, 'right')
     expect(firstPlayer(state).alive).toBe(true)
   })
+})
+
+describe("les cases d'une explosion, sans la faire exploser", () => {
+  /** Les cases que toucherait une bombe posée là, sous la forme « x,y », triées. */
+  function blastTiles(state: MatchState, x: number, y: number, range: number): string[] {
+    const tiles: string[] = []
+    forEachBlastTile(state.arena, x, y, range, (tileX, tileY) => tiles.push(`${tileX},${tileY}`))
+    return tiles.sort()
+  }
+
+  it('la case de la bombe, puis un bras par direction, arrêté par le mur et les piliers', () => {
+    // En (2, 0) : le mur est juste au-dessus ; en dessous, (2, 1) et (2, 2) sont libres.
+    expect(blastTiles(arena7(), 2, 0, 2)).toEqual(['0,0', '1,0', '2,0', '2,1', '2,2', '3,0', '4,0'])
+  })
+
+  it('un bloc arrête le bras, et sa case est comptée', () => {
+    const state = arena7()
+    setTile(state, 3, 0, BLOCK)
+    expect(blastTiles(state, 2, 0, 2)).toEqual(['0,0', '1,0', '2,0', '2,1', '2,2', '3,0'])
+  })
+
+  it('dit ce que contient chaque case touchée', () => {
+    const state = arena7()
+    setTile(state, 3, 0, BLOCK)
+    const blocks: string[] = []
+    forEachBlastTile(state.arena, 2, 0, 2, (x, y, tile) => {
+      if (tile === BLOCK) blocks.push(`${x},${y}`)
+    })
+    expect(blocks).toEqual(['3,0'])
+  })
+
+  it.each([1, 2, 3, 4, 5])(
+    'graine %i : annonce exactement les flammes de la vraie explosion',
+    (seed) => {
+      const state = createMatch({ ...GRID_SIZES.classic, slots: [2], seed })
+      const announced = blastTiles(state, 0, 0, 4)
+      state.bombs.push(bomb(0, 0, 4))
+      explodeBombs(state)
+      expect(state.flames.map((flame) => `${flame.x},${flame.y}`).sort()).toEqual(announced)
+    },
+  )
 })

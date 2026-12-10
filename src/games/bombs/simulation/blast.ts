@@ -11,7 +11,7 @@
 // Les flammes règlent aussi le sort des bonus (voir powerUps.ts). Une flamme qui s'allume
 // détruit le bonus posé au sol sur sa case, sans être arrêtée par lui. Une flamme qui s'éteint
 // laisse apparaître le bonus que cachait le bloc détruit à cet endroit.
-import { BLOCK, EMPTY, tileAt } from './arena'
+import { BLOCK, EMPTY, tileAt, type Arena, type Tile } from './arena'
 import type { Bomb } from './bombs'
 import type { MatchState } from './match'
 import { destroyPowerUp, revealPowerUp } from './powerUps'
@@ -33,6 +33,43 @@ const ARMS = [
   [-1, 0],
   [1, 0],
 ] as const
+
+/**
+ * Appelle `visit` pour chaque case que toucherait l'explosion d'une bombe posée en (x, y) : sa
+ * case, puis un bras par direction, long de `range`. Un mur ou un pilier arrête le bras avant
+ * sa case ; un bloc l'arrête aussi, mais sa case est comptée : elle brûlera.
+ *
+ * Rien n'explose ici : la fonction dit seulement où iraient les flammes. La vraie explosion
+ * passe par elle (voir `blast`), et les bots aussi, pour savoir quelles cases éviter : la règle
+ * n'est écrite qu'une fois.
+ *
+ * @param visit reçoit les coordonnées de la case, et ce qu'elle contient
+ */
+export function forEachBlastTile(
+  arena: Arena,
+  x: number,
+  y: number,
+  range: number,
+  visit: (x: number, y: number, tile: Tile) => void,
+): void {
+  visit(x, y, tileAt(arena, x, y))
+
+  for (const [stepX, stepY] of ARMS) {
+    for (let distance = 1; distance <= range; distance++) {
+      const tileX = x + stepX * distance
+      const tileY = y + stepY * distance
+      const tile = tileAt(arena, tileX, tileY)
+
+      // Un mur ou un pilier arrête le bras avant cette case.
+      if (tile !== EMPTY && tile !== BLOCK) break
+
+      visit(tileX, tileY, tile)
+
+      // Un bloc est touché, et arrête le bras.
+      if (tile === BLOCK) break
+    }
+  }
+}
 
 /** La flamme qui brûle sur la case (x, y), s'il y en a une. */
 export function flameAt(flames: ReadonlyArray<Flame>, x: number, y: number): Flame | undefined {
@@ -142,28 +179,15 @@ export function eliminatePlayers(state: MatchState): void {
   }
 }
 
-/** Fait partir les flammes d'une bombe : sa case, puis un bras dans chaque direction. */
+/**
+ * Fait partir les flammes d'une bombe : chaque case que touche son explosion s'allume, et un
+ * bloc touché est noté « détruit ».
+ */
 function blast(state: MatchState, bomb: Bomb, destroyed: Set<number>): void {
-  ignite(state, bomb.x, bomb.y)
-
-  for (const [stepX, stepY] of ARMS) {
-    for (let distance = 1; distance <= bomb.range; distance++) {
-      const x = bomb.x + stepX * distance
-      const y = bomb.y + stepY * distance
-      const tile = tileAt(state.arena, x, y)
-
-      // Un mur ou un pilier arrête le bras avant cette case.
-      if (tile !== EMPTY && tile !== BLOCK) break
-
-      ignite(state, x, y)
-
-      // Un bloc brûle, est noté « détruit », et arrête le bras.
-      if (tile === BLOCK) {
-        destroyed.add(y * state.arena.width + x)
-        break
-      }
-    }
-  }
+  forEachBlastTile(state.arena, bomb.x, bomb.y, bomb.range, (x, y, tile) => {
+    ignite(state, x, y)
+    if (tile === BLOCK) destroyed.add(y * state.arena.width + x)
+  })
 }
 
 /**
