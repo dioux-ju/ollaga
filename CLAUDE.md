@@ -16,7 +16,12 @@ En développement seulement (absents du site construit), depuis la console :
 
 - `window.__ollaga.game` : `pause(true)`, `advance(60, 'right', true)` (le troisième argument
   demande une bombe au premier pas), `state()` (la partie en texte), `restart(42)` (même graine,
-  même terrain), pour contrôler des positions exactes plutôt qu'une impression ;
+  même terrain), `restart(42, 2)` (des mannequins immobiles aux autres places, de 2 à 4 joueurs,
+  pour essayer la fin de partie), pour contrôler des positions exactes plutôt qu'une impression ;
+- dans `state()` : `B`, `R`, `S` sont des blocs qui cachent un bonus (bombe, portée,
+  vitesse) ; en minuscule, un bonus au sol ; la dernière ligne dit `ends in 37` pendant le délai
+  de conclusion, puis `result: winner 1` ou `result: no winner` ;
+- une partie qui a son résultat est figée : `advance` n'a plus d'effet, il faut `restart` ;
 - `window.__ollaga.activeScenes` : doit valoir 0 hors d'un jeu.
 
 ## Documents

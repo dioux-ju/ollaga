@@ -6,7 +6,9 @@ pair-à-pair, sans serveur de jeu. Projet personnel, pour jouer entre amis et po
 Le premier jeu, un jeu de bombes de 1 à 4 joueurs, est en construction. Pour l'instant : un
 terrain couvert de blocs tirés au sort, un joueur qu'on déplace au clavier (flèches ou ZQSD), et
 des bombes qu'il pose avec Espace. Elles explosent en croix, cassent les blocs et éliminent le
-joueur pris dans leurs flammes.
+joueur pris dans leurs flammes. Des blocs cachent des bonus (une bombe de plus, plus de portée,
+plus de vitesse). Une partie dure 3 minutes au plus, et se termine par un résultat à l'écran. On
+joue encore seul : c'est un entraînement.
 
 ## Jouer
 
@@ -57,28 +59,35 @@ Trois couches qui ne se mélangent pas. La **simulation** calcule : elle connaî
 n'affiche rien. Le **rendu** dessine l'état qu'on lui donne, sans rien décider. Un petit
 **branchement** les relie au clavier et au temps. Les chemins partent de `src/games/bombs/`.
 
-| Emplacement              | Rôle                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `simulation/`            | les règles, en TypeScript pur : ni Vue, ni Three.js, ni page, ni horloge        |
-| `simulation/settings.ts` | tous les réglages de jeu : vitesse, pas de temps, bombes, blocs, grilles        |
-| `simulation/arena.ts`    | la grille : piliers, mur d'enceinte, départs, tirage des blocs cassables        |
-| `simulation/random.ts`   | le hasard à graine : la même graine redonne les mêmes tirages                   |
-| `simulation/movement.ts` | la règle de déplacement d'un joueur : aide au virage, bombes qui font obstacle  |
-| `simulation/bombs.ts`    | une bombe : la poser selon la règle, raccourcir sa mèche                        |
-| `simulation/blast.ts`    | l'explosion : flammes en croix, blocs détruits, réaction en chaîne, élimination |
-| `simulation/match.ts`    | l'état d'une partie ; la faire avancer d'un pas ; la décrire en texte           |
-| `rendering/`             | l'affichage 3D (Three.js) ; ce dossier ne connaît pas Vue                       |
-| `rendering/framing.ts`   | placer la caméra pour que tout le terrain tienne à l'écran                      |
-| `rendering/instances.ts` | poser des copies d'une même forme sur des cases, fixes ou changeantes           |
-| `rendering/gameScene.ts` | le terrain, les blocs, les bombes, les flammes, les joueurs, les lumières       |
-| `localGame.ts`           | le branchement : tirer la graine ; à chaque image, jouer les pas et dessiner    |
-| `loop.ts`                | le temps : le convertir en pas fixes ; appeler une fonction à chaque image      |
-| `keyboard.ts`            | les touches tenues et la frappe d'Espace, traduites en une commande             |
-| `views/`, `composables/` | l'écran du jeu, et ce qui le relie au reste : démarrer, arrêter, dire l'erreur  |
+| Emplacement              | Rôle                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `simulation/`            | les règles, en TypeScript pur : ni Vue, ni Three.js, ni page, ni horloge       |
+| `simulation/settings.ts` | tous les réglages de jeu : vitesse, bombes, blocs, bonus, chrono, grilles      |
+| `simulation/arena.ts`    | la grille : piliers, mur d'enceinte, départs, tirage des blocs cassables       |
+| `simulation/random.ts`   | le hasard à graine : la même graine redonne les mêmes tirages                  |
+| `simulation/movement.ts` | la règle de déplacement d'un joueur : aide au virage, bombes qui font obstacle |
+| `simulation/bombs.ts`    | une bombe : la poser selon la règle, raccourcir sa mèche                       |
+| `simulation/blast.ts`    | l'explosion : flammes en croix, blocs et bonus détruits, chaîne, élimination   |
+| `simulation/powerUps.ts` | les bonus : les cacher sous les blocs, les faire apparaître, les ramasser      |
+| `simulation/ending.ts`   | la fin de partie : le délai avant de conclure, le résultat, le chrono          |
+| `simulation/match.ts`    | l'état d'une partie ; la faire avancer d'un pas ; la décrire en texte          |
+| `rendering/`             | l'affichage 3D (Three.js) ; ce dossier ne connaît pas Vue                      |
+| `rendering/framing.ts`   | placer la caméra pour que tout le terrain tienne à l'écran                     |
+| `rendering/instances.ts` | poser des copies d'une même forme sur des cases, fixes ou changeantes          |
+| `rendering/gameScene.ts` | le terrain, les blocs, les bombes, les flammes, les bonus, les joueurs         |
+| `localGame.ts`           | le branchement : à chaque image, jouer les pas, résumer, dessiner ; la relance |
+| `summary.ts`             | le résumé de la partie pour Vue : chrono, bonus du joueur, issue               |
+| `loop.ts`                | le temps : le convertir en pas fixes ; appeler une fonction à chaque image     |
+| `keyboard.ts`            | les touches tenues et la frappe d'Espace, traduites en une commande            |
+| `components/`            | `MatchHud.vue`, le tableau de bord : le chrono et les trois valeurs du joueur  |
+| `views/`, `composables/` | l'écran du jeu (toile, tableau de bord, résultat) et son lien avec le jeu      |
 
 Une règle ESLint (`ollaga/pure-simulation`) interdit à `simulation/` d'importer Vue, Three.js ou
 un fichier d'un autre dossier, et d'utiliser la page, l'horloge ou `Math.random`. Le hasard y
 passe par une graine (`simulation/random.ts`), tirée hors de la simulation, dans `localGame.ts`.
+
+Vue ne surveille jamais la partie, qui change 60 fois par seconde. Le jeu lui envoie un petit
+résumé (`summary.ts`), et seulement quand une valeur affichée change.
 
 ## Je veux changer…
 
@@ -95,11 +104,16 @@ Dans le jeu de bombes (`src/games/bombs/`) :
 - **La mèche, la portée, le nombre de bombes au départ, la durée des flammes, la densité des
   blocs** : `simulation/settings.ts` aussi.
 - **Les touches**, celle de la bombe comprise : `keyboard.ts`.
-- **Les couleurs et les tailles** (piliers, blocs, bombes, flammes, forme du joueur) : les
+- **Les bonus** (la part de blocs qui en cachent, la répartition entre les trois sortes, le gain
+  de vitesse, les maximums) : `simulation/settings.ts` encore.
+- **La durée du chrono, le délai avant de conclure, la durée d'affichage du résultat** :
+  `simulation/settings.ts` toujours.
+- **Les couleurs et les tailles** (piliers, blocs, bombes, flammes, bonus, forme du joueur) : les
   constantes en tête de `rendering/gameScene.ts`.
+- **Le tableau de bord** (ce qu'il affiche, son allure) : `components/MatchHud.vue` ; sa place
+  sur l'écran : `views/BombsView.vue`.
+- **Les textes du résultat** (« Victoire ! », « Match nul »…) : `views/BombsView.vue`.
 - **La caméra** (inclinaison, champ de vision, marge autour du terrain) : `rendering/framing.ts`.
-- **Le délai avant qu'une partie reparte** après l'élimination : `RESTART_DELAY_TICKS`, en tête de
-  `localGame.ts`. Cette relance est provisoire, en attendant la fin de partie (étape 4).
 
 ## Glossaire
 
@@ -124,6 +138,17 @@ Dans le jeu de bombes (`src/games/bombs/`) :
   Aucun bloc n'y est posé : on peut ainsi poser sa première bombe et s'en abriter.
 - **Graine** (`seed`) : le nombre de départ du tirage au sort. La même graine redonne le même
   terrain : une partie se désigne par ce nombre, et se rejoue.
+- **Bonus** (`power-up`) : un objet caché sous un bloc, qu'on ramasse en marchant dessus. Il y en
+  a trois sortes : une bombe de plus, une case de portée de plus, un peu plus de vitesse.
+- **Tableau de bord** (_HUD_, « affichage tête haute ») : ce qui est écrit par-dessus l'image du
+  jeu. Ici, le chrono et les trois valeurs du joueur.
+- **Délai de conclusion** (`END_DELAY`) : la seconde qui s'écoule entre le moment où il ne reste
+  qu'un joueur en vie et le résultat. Un survivant pris dans une explosion pendant ce délai ne
+  gagne pas.
+- **Entraînement** (`training`) : une partie à un seul joueur. Elle dure tant qu'il est en vie,
+  et n'a pas de vainqueur.
+- **Mannequin** : un joueur immobile, ajouté depuis la console en développement pour essayer la
+  fin de partie. Il n'existe pas sur le site en ligne.
 
 Le glossaire complet est à la fin de la
 [spec du jeu de bombes](docs/superpowers/specs/2026-12-03-jeu-de-bombes-design.md#glossaire).
@@ -167,6 +192,26 @@ correspond toujours au même mot anglais.
 | flamme                                         | `flame`                               |
 | pas restants (d'une flamme)                    | `ticksLeft`                           |
 | en vie ; éliminer                              | `alive` ; `eliminate`                 |
+| bonus                                          | `powerUp`                             |
+| sorte (de bonus)                               | `kind`                                |
+| caché ; cacher                                 | `hidden` ; `hide`                     |
+| faire apparaître ; détruire ; ramasser         | `reveal` ; `destroy` ; `pickUp`       |
+| vitesse (d'un joueur)                          | `speed`                               |
+| gain ; maximum                                 | `SPEED_GAIN` ; `MAX_…`                |
+| répartition, part                              | `share`                               |
+| durée de la partie (le chrono)                 | `MATCH_DURATION`                      |
+| secondes restantes                             | `secondsLeft`                         |
+| fin de partie                                  | `ending`                              |
+| délai avant de conclure                        | `END_DELAY`, `endsIn`                 |
+| résultat (qui a gagné)                         | `result`                              |
+| vainqueur                                      | `winner`                              |
+| issue (le résultat vu par le joueur local)     | `outcome`                             |
+| victoire, défaite, nul, entraînement           | `'win'`, `'loss'`, `'tie'`, …         |
+| affichage du résultat                          | `RESULT_DISPLAY_…`                    |
+| résumé (de la partie, pour Vue)                | `summary`                             |
+| tableau de bord                                | `hud`                                 |
+| joueur local                                   | `LOCAL_SLOT`                          |
+| nombre de joueurs                              | `playerCount`                         |
 | hasard, tirage                                 | `random`                              |
 | graine                                         | `seed`                                |
 | densité (de blocs)                             | `density`                             |
