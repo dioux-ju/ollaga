@@ -334,4 +334,40 @@ describe('startLocalGame', () => {
       outcome: null,
     })
   })
+
+  it('le crochet lance une partie avec des mannequins immobiles', () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.restart(42, 3)
+    expect(hook?.state()).toContain('player 3:')
+    expect(hook?.state()).not.toContain('player 4:')
+
+    hook?.advance(30, 'right') // seul le joueur local reçoit la commande
+    expect(hook?.state()).toContain('player 2: x=12.00 y=10.00 facing=down')
+    expect(hook?.state()).toContain('player 3: x=12.00 y=0.00 facing=down')
+
+    nextFrame(1000)
+    const [state, previous] = draw.mock.lastCall ?? []
+    expect(state?.players).toHaveLength(3)
+    expect(previous).toHaveLength(3)
+    expect(previous?.[1]).toEqual({ x: 12, y: 10 })
+  })
+
+  it('la partie neuve garde le nombre de joueurs ; le crochet peut revenir à un seul', () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.restart(42, 2)
+    hook?.advance(1, null, true)
+    hook?.advance(150 + 60) // le joueur saute sur sa bombe : le mannequin gagne
+    expect(hook?.state()).toContain('result: winner 2')
+
+    let time = 1000
+    nextFrame(time)
+    for (let i = 0; i < 60; i++) nextFrame((time += 50)) // 180 pas : la partie neuve
+    expect(hook?.state()).toContain('tick 0 seed')
+    expect(hook?.state()).toContain('player 2:')
+
+    hook?.restart(42, 1)
+    expect(hook?.state()).not.toContain('player 2:')
+  })
 })

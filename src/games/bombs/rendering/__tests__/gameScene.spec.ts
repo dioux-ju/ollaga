@@ -87,6 +87,14 @@ describe('createGameScene', () => {
     return mesh
   }
 
+  /** Les cases des pions visibles, sous la forme « x,y », triées. */
+  function shownPawns(): string[] {
+    const pawns = rendered.scene?.children.filter(
+      (child): child is Group => child instanceof Group && child.visible,
+    )
+    return (pawns ?? []).map((pawn) => `${pawn.position.x},${pawn.position.z}`).sort()
+  }
+
   /** Le pion du joueur. */
   function pawn(): Group {
     const group = rendered.scene?.children.find((child): child is Group => child instanceof Group)
@@ -143,6 +151,19 @@ describe('createGameScene', () => {
     expect(blockTiles(second)).toHaveLength(blockTiles(first).length)
     expect(blockTiles(second)).not.toEqual(blockTiles(first))
     expect(shownTiles(blocks)).toEqual(blockTiles(second))
+  })
+
+  it("dessine un pion par joueur en vie, même quand leur nombre change d'une partie à l'autre", () => {
+    const solo = createMatch({ width: 13, height: 11, slots: [1], ...noBlocks })
+    const shown = show(solo)
+    expect(shownPawns()).toEqual(['0,0'])
+
+    const three = createMatch({ width: 13, height: 11, slots: [1, 2, 3], ...noBlocks })
+    shown.draw(three, three.players, 1)
+    expect(shownPawns()).toEqual(['0,0', '12,0', '12,10'])
+
+    shown.draw(solo, solo.players, 1)
+    expect(shownPawns()).toEqual(['0,0'])
   })
 
   it("cache le pion d'un joueur éliminé, et le montre de nouveau dans une partie neuve", () => {

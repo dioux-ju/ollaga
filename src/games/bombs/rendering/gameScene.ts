@@ -37,6 +37,7 @@ import {
   WALL,
   PILLAR,
   BLOCK,
+  SLOTS,
   tileAt,
   type Arena,
   type Slot,
@@ -343,15 +344,19 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
   const bodyMaterial = track(new MeshLambertMaterial({ color: BODY_COLOR }))
   const visorMaterial = track(new MeshLambertMaterial({ color: VISOR_COLOR }))
 
-  // Un groupe par joueur : déplacer ou tourner le groupe déplace ses trois formes ensemble.
-  const pawns = state.players.map((player) => {
-    const helmetMaterial = track(new MeshLambertMaterial({ color: HELMET_COLORS[player.slot] }))
+  // Un groupe par pion : déplacer ou tourner le groupe déplace ses trois formes ensemble.
+  // Les quatre pions sont créés une fois pour toutes, un par place, dans l'ordre des places :
+  // celui de la place n est le n-ième de la liste. Une partie ne montre que ceux de ses joueurs
+  // en vie ; le nombre de joueurs peut ainsi changer d'une partie à l'autre.
+  const pawns = SLOTS.map((slot) => {
+    const helmetMaterial = track(new MeshLambertMaterial({ color: HELMET_COLORS[slot] }))
     const pawn = new Group()
     pawn.add(
       new Mesh(bodyGeometry, bodyMaterial),
       new Mesh(helmetGeometry, helmetMaterial),
       new Mesh(visorGeometry, visorMaterial),
     )
+    pawn.visible = false
     scene.add(pawn)
     return pawn
   })
@@ -362,12 +367,15 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
     previous: ReadonlyArray<Position>,
     fraction: number,
   ): void {
+    // Tous les pions sont cachés, puis on montre ceux des joueurs en vie. Le pion d'une place
+    // vide ou d'un joueur éliminé n'est pas détruit, seulement caché : il resservira tel quel.
+    for (const pawn of pawns) pawn.visible = false
+
     players.forEach((player, index) => {
-      const pawn = pawns[index]
+      if (!player.alive) return
+      const pawn = pawns[player.slot - 1]
       if (!pawn) return
-      // Un joueur éliminé n'est plus dessiné. Son pion n'est pas détruit, seulement caché : il
-      // resservira tel quel à la partie suivante.
-      pawn.visible = player.alive
+      pawn.visible = true
       // Sans position d'avant, le joueur est dessiné là où il est.
       const from = previous[index] ?? player
       pawn.position.set(

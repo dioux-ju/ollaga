@@ -24,6 +24,9 @@ export type Tile = typeof EMPTY | typeof WALL | typeof PILLAR | typeof BLOCK
 /** La place d'un joueur dans la salle : elle fixe son coin de départ et la couleur du casque. */
 export type Slot = 1 | 2 | 3 | 4
 
+/** Les quatre places, dans l'ordre. */
+export const SLOTS: ReadonlyArray<Slot> = [1, 2, 3, 4]
+
 /** Une position sur le terrain, en cases. Le centre d'une case a des coordonnées entières. */
 export interface Position {
   x: number

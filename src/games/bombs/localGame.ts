@@ -7,7 +7,7 @@
 import { createFixedTimestep, startLoop } from './loop'
 import { listenToKeyboard } from './keyboard'
 import { createGameScene } from './rendering/gameScene'
-import type { Slot } from './simulation/arena'
+import { SLOTS, type Slot } from './simulation/arena'
 import type { Direction } from './simulation/movement'
 import { advance, createMatch, describeState } from './simulation/match'
 import {
@@ -19,7 +19,7 @@ import {
 } from './simulation/settings'
 import { createSummary, refreshSummary, type MatchSummary } from './summary'
 
-/** La place du joueur de cet ordinateur. */
+/** La place du joueur de cet ordinateur : la première. Les mannequins prennent les suivantes. */
 const LOCAL_SLOT: Slot = 1
 
 /** Ce que le jeu offre à celui qui l'a démarré. */
@@ -42,8 +42,12 @@ export interface GameHook {
    * est demandée au premier pas, comme une pression d'Espace.
    */
   advance(ticks: number, direction?: Direction | null, bomb?: boolean): void
-  /** Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là. */
-  restart(seed?: number): void
+  /**
+   * Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là.
+   * Avec `playerCount` (de 2 à 4), des mannequins immobiles occupent les places suivantes : de
+   * quoi essayer la fin de partie. Ce nombre est gardé pour les parties d'après.
+   */
+  restart(seed?: number, playerCount?: number): void
 }
 
 /**
@@ -69,12 +73,21 @@ export function startLocalGame(
   onSummary?: (summary: MatchSummary) => void,
 ): LocalGame {
   /**
-   * Crée une partie neuve. Un seul joueur pour l'instant, à la place 1 : le coin en haut à gauche.
+   * Le nombre de joueurs des parties. Un seul, à la place 1 (le coin en haut à gauche), tant
+   * que le crochet de développement n'a pas demandé de mannequins.
+   */
+  let playerCount = 1
+
+  /**
+   * Crée une partie neuve, avec le nombre de joueurs retenu.
    *
    * @param seed la graine du terrain ; sans elle, on en tire une au hasard
    */
   const createLocalMatch = (seed: number = randomSeed()) =>
-    createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [LOCAL_SLOT], seed })
+    createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: SLOTS.slice(0, playerCount), seed })
+
+  /** Une liste neuve des positions actuelles des joueurs. */
+  const copyPositions = () => state.players.map((player) => ({ x: player.x, y: player.y }))
 
   // La partie en cours. Ce n'est pas une constante : une partie neuve la remplace à la relance.
   let state = createLocalMatch()
@@ -89,9 +102,9 @@ export function startLocalGame(
    * La position de chaque joueur juste avant le dernier pas joué. Entre deux pas, le dessin
    * place le joueur quelque part entre cette position et sa position actuelle : c'est ce qui
    * rend le mouvement fluide sur un écran qui affiche plus de 60 images par seconde.
-   * Le tableau est créé une fois, puis réécrit sur place.
+   * Le tableau est créé une fois par partie, à la taille de ses joueurs, puis réécrit sur place.
    */
-  const previous = state.players.map((player) => ({ x: player.x, y: player.y }))
+  let previous = copyPositions()
 
   /** Recopie la position actuelle de chaque joueur dans `previous`. */
   function savePositions(): void {
@@ -109,13 +122,19 @@ export function startLocalGame(
    */
   let resultTicks = 0
 
-  /** Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là. */
-  function restart(seed?: number): void {
+  /**
+   * Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là.
+   *
+   * @param count le nombre de joueurs voulu, de 1 à 4 ; sans lui, celui de la partie d'avant
+   */
+  function restart(seed?: number, count?: number): void {
+    if (count !== undefined) playerCount = Math.min(Math.max(Math.round(count), 1), SLOTS.length)
     state = createLocalMatch(seed)
     resultTicks = 0
     // Les positions d'avant repartent des départs. Sans cela, la première image ferait glisser
-    // le joueur depuis l'endroit où il a été éliminé jusqu'à son coin.
-    savePositions()
+    // le joueur depuis l'endroit où il a été éliminé jusqu'à son coin. La liste est refaite : le
+    // nombre de joueurs a pu changer.
+    previous = copyPositions()
   }
 
   /**
@@ -173,6 +192,7 @@ export function startLocalGame(
         // Cette avance ne relance jamais la partie d'elle-même : une vérification pas à pas ne
         // change pas de partie sans qu'on le demande. Une fois le résultat tombé, elle n'a plus
         // d'effet.
+        // Seul le joueur local reçoit une commande : les mannequins, eux, ne font rien.
         for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: bomb && i === 0 }])
         // La position d'avant rejoint la position actuelle : la prochaine image montre
         // exactement l'état, sans glissement entre deux positions.
