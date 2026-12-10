@@ -1,5 +1,5 @@
-// La scène du jeu : le terrain, les blocs, les joueurs, les bombes et les flammes, dessinés en
-// 3D d'après l'état de la partie.
+// La scène du jeu : le terrain, les blocs, les joueurs, les bombes, les flammes et les bonus,
+// dessinés en 3D d'après l'état de la partie.
 //
 // Ce fichier ne connaît pas Vue et n'applique aucune règle : il lit l'état et le dessine.
 // Il ne lance aucune boucle non plus : il dessine quand on le lui demande (`draw`), et
@@ -10,13 +10,16 @@
 import {
   AmbientLight,
   BoxGeometry,
+  type BufferGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -29,6 +32,7 @@ import type { Flame } from '../simulation/blast'
 import { FLAME_TICKS } from '../simulation/settings'
 import type { Direction } from '../simulation/movement'
 import type { MatchState, Player } from '../simulation/match'
+import type { PowerUp, PowerUpKind } from '../simulation/powerUps'
 import {
   WALL,
   PILLAR,
@@ -121,6 +125,22 @@ const FLAME_HEIGHT = 0.4
 
 /** Taille d'une flamme au moment de s'éteindre (1 : sa taille à l'explosion). */
 const FLAME_MIN_SCALE = 0.4
+
+/** Les trois sortes de bonus, dans l'ordre où la scène les prépare. */
+const POWER_UP_KINDS: ReadonlyArray<PowerUpKind> = ['bomb', 'range', 'speed']
+
+/** Couleur de chaque sorte de bonus : bleu pour la bombe, jaune pour la portée, vert pour la vitesse. */
+const POWER_UP_COLORS: Record<PowerUpKind, number> = {
+  bomb: 0x4aa3ff,
+  range: 0xffd23f,
+  speed: 0x5fe08a,
+}
+
+/** Demi-largeur d'un bonus, en cases. */
+const POWER_UP_SIZE = 0.22
+
+/** Hauteur de son centre au-dessus du sol, en cases : il flotte un peu. */
+const POWER_UP_HEIGHT = 0.35
 
 /**
  * De combien tourner un joueur, vu de dessus, pour qu'il regarde dans chaque direction.
@@ -391,6 +411,43 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
   )
   scene.add(flames)
 
+  // --- Les bonus ---
+
+  // Un bonus au sol est une petite forme de couleur vive, qui flotte au-dessus de sa case. Chaque
+  // sorte a sa forme et sa couleur, pour se reconnaître d'un coup d'œil : une sphère bleue pour la
+  // bombe, un cône jaune pour la portée, un losange vert pour la vitesse. Aucune de ces couleurs
+  // ne sert ailleurs sur le terrain, et la sphère est claire là où une vraie bombe est noire.
+  // Les bonus encore cachés ne sont pas dessinés : la scène ne lit que les bonus au sol.
+  const powerUpGeometries: Record<PowerUpKind, BufferGeometry> = {
+    bomb: new SphereGeometry(POWER_UP_SIZE, 16, 12),
+    range: new ConeGeometry(POWER_UP_SIZE, POWER_UP_SIZE * 2, 16),
+    speed: new OctahedronGeometry(POWER_UP_SIZE),
+  }
+
+  // Un jeu de copies changeantes par sorte, puisque la forme et la matière diffèrent. Chacun a
+  // sa liste des bonus à montrer, créée une fois puis réécrite sur place à chaque image.
+  const powerUpSets = POWER_UP_KINDS.map((kind) => {
+    const geometry = track(powerUpGeometries[kind].translate(0, POWER_UP_HEIGHT, 0))
+    const material = track(new MeshLambertMaterial({ color: POWER_UP_COLORS[kind] }))
+    const instances = track(createDynamicInstances(geometry, material, arena.width * arena.height))
+    // Un nom, pour retrouver ces copies dans la scène (les tests s'en servent).
+    instances.name = `power-ups-${kind}`
+    scene.add(instances)
+    const shown: PowerUp[] = []
+    return { kind, instances, shown }
+  })
+
+  /** Range les bonus au sol par sorte, puis place les copies de chaque sorte. */
+  function placePowerUps(powerUps: ReadonlyArray<PowerUp>): void {
+    for (const set of powerUpSets) {
+      set.shown.length = 0
+      for (const powerUp of powerUps) {
+        if (powerUp.kind === set.kind) set.shown.push(powerUp)
+      }
+      placeInstances(set.instances, set.shown)
+    }
+  }
+
   // --- Les lumières ---
 
   // Deux lumières, et aucune ombre portée : une d'ambiance pour qu'aucune face ne soit noire,
@@ -448,6 +505,7 @@ export function createGameScene(canvas: HTMLCanvasElement, state: MatchState): G
       placePlayers(currentState.players, previous, fraction)
       placeInstances(bombs, currentState.bombs, bombScale)
       placeInstances(flames, currentState.flames, flameScale)
+      placePowerUps(currentState.powerUps)
       renderer.render(scene, camera)
     },
 

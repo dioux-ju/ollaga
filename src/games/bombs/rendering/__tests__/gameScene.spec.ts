@@ -4,12 +4,13 @@
 // remplacé par une doublure, qui retient la scène qu'on lui demande de dessiner. La scène, les
 // copies groupées et le pion sont les vrais objets créés par gameScene.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Group, InstancedMesh, Matrix4, Vector3, type Scene } from 'three'
+import { Group, InstancedMesh, Matrix4, Vector3, type MeshLambertMaterial, type Scene } from 'three'
 import type * as Three from 'three'
 
 import { createGameScene, type GameScene } from '../gameScene'
 import { BLOCK } from '../../simulation/arena'
 import { createMatch, type MatchState } from '../../simulation/match'
+import { type PowerUpKind } from '../../simulation/powerUps'
 import { noBlocks, play } from '../../simulation/__tests__/helpers'
 
 /** La scène que la doublure du moteur de rendu a reçue en dernier. */
@@ -53,6 +54,17 @@ function blockTiles(state: MatchState): string[] {
     tiles.push(`${index % state.arena.width},${Math.floor(index / state.arena.width)}`)
   })
   return tiles.sort()
+}
+
+/** Les trois sortes de bonus. */
+const KINDS = ['bomb', 'range', 'speed'] as const
+
+/** Les copies groupées qui dessinent les bonus de cette sorte. */
+function powerUpsMesh(kind: PowerUpKind): InstancedMesh {
+  const mesh = rendered.scene?.getObjectByName(`power-ups-${kind}`)
+  if (!(mesh instanceof InstancedMesh))
+    throw new Error(`aucune copie groupée pour les bonus ${kind}`)
+  return mesh
 }
 
 describe('createGameScene', () => {
@@ -147,5 +159,34 @@ describe('createGameScene', () => {
     const fresh = createMatch({ width: 13, height: 11, slots: [1], ...noBlocks })
     shown.draw(fresh, fresh.players, 1)
     expect(pawn().visible).toBe(true)
+  })
+
+  it('dessine chaque bonus au sol sur sa case, avec les copies de sa sorte, et rien pour un bonus caché', () => {
+    // Sur le terrain de la graine 42, des blocs cachent des bonus : aucun ne doit se voir.
+    const state = createMatch({ width: 13, height: 11, slots: [1], seed: 42 })
+    const shown = show(state)
+    for (const kind of KINDS) expect(shownTiles(powerUpsMesh(kind))).toEqual([])
+
+    state.powerUps.push(
+      { x: 2, y: 0, kind: 'bomb' },
+      { x: 4, y: 0, kind: 'speed' },
+      { x: 0, y: 2, kind: 'bomb' },
+    )
+    shown.draw(state, state.players, 1)
+    expect(shownTiles(powerUpsMesh('bomb'))).toEqual(['0,2', '2,0'])
+    expect(shownTiles(powerUpsMesh('range'))).toEqual([])
+    expect(shownTiles(powerUpsMesh('speed'))).toEqual(['4,0'])
+
+    state.powerUps.length = 0 // ramassés, ou brûlés
+    shown.draw(state, state.players, 1)
+    for (const kind of KINDS) expect(shownTiles(powerUpsMesh(kind))).toEqual([])
+  })
+
+  it("les trois sortes n'ont ni la même forme ni la même couleur", () => {
+    show(createMatch({ width: 13, height: 11, slots: [1], ...noBlocks }))
+    const meshes = KINDS.map(powerUpsMesh)
+    expect(new Set(meshes.map((mesh) => mesh.geometry.type)).size).toBe(3)
+    const colors = meshes.map((mesh) => (mesh.material as MeshLambertMaterial).color.getHex())
+    expect(new Set(colors).size).toBe(3)
   })
 })
