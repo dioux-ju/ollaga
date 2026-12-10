@@ -13,10 +13,19 @@ const classic = { width: 13, height: 11, ...noBlocks }
 describe('createMatch', () => {
   it('pose chaque joueur sur le départ de sa place, tourné vers le bas', () => {
     const state = createMatch({ ...classic, slots: [1, 2] })
+    /** Ce que tout joueur a au départ, sa place et sa position mises à part. */
+    const start = {
+      facing: 'down',
+      bombCapacity: 1,
+      range: 2,
+      speed: 3.5,
+      alive: true,
+      bot: false,
+    }
     expect(state.tick).toBe(0)
     expect(state.players).toEqual([
-      { slot: 1, x: 0, y: 0, facing: 'down', bombCapacity: 1, range: 2, speed: 3.5, alive: true },
-      { slot: 2, x: 12, y: 10, facing: 'down', bombCapacity: 1, range: 2, speed: 3.5, alive: true },
+      { ...start, slot: 1, x: 0, y: 0 },
+      { ...start, slot: 2, x: 12, y: 10 },
     ])
     // Aucune bombe n'est posée au début, et rien ne brûle.
     expect(state.bombs).toEqual([])
@@ -254,4 +263,29 @@ describe('les blocs dans la partie', () => {
       }
     },
   )
+})
+
+describe('les bots dans la partie', () => {
+  /** Un duel sur un terrain nu de 5 × 5 : un humain à la place 1, un bot à la place 2. */
+  const withBot = (): MatchState =>
+    createMatch({ width: 5, height: 5, slots: [1, 2], bots: [2], ...noBlocks })
+
+  it('sait qui est un bot', () => {
+    expect(withBot().players.map((player) => player.bot)).toEqual([false, true])
+  })
+
+  it('sans bots annoncés, tout le monde est humain', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1, 2], ...noBlocks })
+    expect(state.players.map((player) => player.bot)).toEqual([false, false])
+  })
+
+  it('marque les bots dans le texte de débogage, et eux seuls', () => {
+    const lines = describeState(withBot()).split('\n')
+    expect(lines).toContain(
+      'player 1: x=0.00 y=0.00 facing=down alive=true bombs=1 range=2 speed=3.5',
+    )
+    expect(lines).toContain(
+      'player 2: x=4.00 y=4.00 facing=down alive=true bombs=1 range=2 speed=3.5 bot',
+    )
+  })
 })

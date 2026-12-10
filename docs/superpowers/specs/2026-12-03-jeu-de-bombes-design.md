@@ -275,7 +275,14 @@ quand le bloc est détruit et se ramassent en marchant dessus.
 - **Quand plus aucun humain n'est en vie, la partie s'arrête** (après le même
   délai), même s'il reste plusieurs bots : personne ne veut regarder des bots
   jouer entre eux. Les bots encore debout sont alors déclarés vainqueurs.
+  **[Claude]** Un bot qui tombe pendant le délai ne gagne pas : dans tous les
+  cas, les vainqueurs sont les joueurs debout quand le délai finit.
   **[Claude]**
+- Deux cas qui n'existent pas pour un joueur. Un bot seul sur le terrain est
+  traité comme un entraînement : la partie dure tant qu'il est en vie (c'est
+  ce qui permet de vérifier le critère de 6.4). Des bots sans aucun humain :
+  la partie s'arrête dès le délai passé, tous vainqueurs ; le salon empêchera
+  de la lancer. **[Claude]**
 - **Un chrono** : à zéro, la partie s'arrête sur un nul. **[Claude]** (Le
   terrain qui rétrécit, plus intéressant, viendra plus tard.)
 - **Seul, sans bot** : c'est un entraînement. Il n'y a pas de vainqueur et rien
@@ -423,6 +430,25 @@ présentée à l'auteur le 2026-12-03 et non contestée. **[Claude]**
      puis s'y rendre et attendre.
 - Il ne chasse pas les joueurs, ne cherche pas les bonus, et il n'y a pas de
   niveaux de difficulté.
+- Précisions de l'étape 5, à juger à l'essai **[Claude]** :
+  - un bot réfléchit à chaque pas et ne retient rien d'un pas à l'autre ; il
+    ne tire rien au sort ;
+  - une case est **dangereuse** si l'explosion d'une bombe posée la toucherait,
+    quelle que soit la mèche qui lui reste, ou si elle brûle. Le bot ne compte
+    pas le temps : la bombe d'un autre, ou une réaction en chaîne, peut le
+    prendre de vitesse ;
+  - pour fuir, il ne traverse ni bombe ni flamme ; sans case sûre atteignable,
+    il ne bouge pas ;
+  - pour rejoindre un bloc, il ne passe jamais par une case dangereuse ; sans
+    chemin sûr, il attend ;
+  - il pose sur la case la plus proche qui touche un bloc et d'où il aura un
+    abri, atteignable avec une demi-seconde d'avance sur la mèche ;
+  - une bombe à la fois : tant qu'une de ses bombes est posée, il attend à
+    l'abri ;
+  - il ramasse les bonus sur lesquels il passe, sans les chercher ;
+  - arrivé à l'abri, il se cale au centre de sa case.
+- En attendant le salon (avant l'étape 6), une partie se joue contre trois
+  bots, aux places 2, 3 et 4. **[Claude]**
 - Critère vérifiable : un bot seul sur le terrain survit deux minutes, sur un
   lot de graines différentes.
 
@@ -717,6 +743,12 @@ Tout ce qui suit a été rempli par Claude, pas décidé par l'auteur.
    repart pas, et le chrono qui l'emporte sauf au même instant ; une partie
    figée une fois le résultat tombé ; un entraînement qui s'arrête comme une
    partie ; une partie neuve après le résultat, en attendant le salon (5.5).
+9 sexies. Les précisions de l'étape 5, acceptées avec son plan le 10 décembre
+   2026 et à juger à l'essai : un bot sans mémoire ni hasard ; le danger sans
+   compter le temps ; une bombe à la fois, avec un abri atteignable une
+   demi-seconde avant l'explosion ; le calage au centre de la case (6.4) ; les
+   vainqueurs sont les joueurs debout à la fin du délai ; un bot seul vaut un
+   entraînement (5.5) ; trois bots en attendant le salon.
 
 **Salle**
 

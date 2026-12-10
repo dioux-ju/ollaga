@@ -39,6 +39,12 @@ export interface Player {
   speed: number
   /** Faux une fois éliminé : il ne bouge plus, ne pose plus, n'est plus dessiné. */
   alive: boolean
+  /**
+   * Vrai pour un bot : un faux joueur, dont les commandes sont calculées au lieu de venir d'un
+   * clavier (voir bots.ts). Les règles d'un pas ne regardent pas ce champ ; seule la fin de
+   * partie s'en sert.
+   */
+  bot: boolean
 }
 
 /** Ce qu'un joueur demande pour un pas. */
@@ -92,6 +98,8 @@ export function createMatch(options: {
   height: number
   /** Les places occupées, une par joueur. */
   slots: Slot[]
+  /** Parmi elles, les places tenues par un bot ; par défaut, aucune. */
+  bots?: Slot[]
   /** La graine du tirage : les blocs, puis les bonus. */
   seed: number
   /** Part des cases éligibles qui reçoivent un bloc ; par défaut, `BLOCK_DENSITY`. */
@@ -116,6 +124,7 @@ export function createMatch(options: {
       range: STARTING_RANGE,
       speed: BASE_SPEED,
       alive: true,
+      bot: options.bots?.includes(slot) ?? false,
     }
   })
   return {
@@ -211,7 +220,7 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
  * lettre en minuscule. Quand plusieurs choses sont sur la même case, on en voit une seule, dans
  * cet ordre : le joueur, la bombe, la flamme, le bonus au sol, la case. Puis une ligne par
  * joueur, éliminé ou non, avec sa position exacte et ses trois valeurs (nombre de bombes, portée,
- * vitesse), et une ligne par bombe (le chiffre est la place du poseur). Dernière ligne, quand
+ * vitesse), suivies de `bot` si c'en est un, et une ligne par bombe (le chiffre est la place du poseur). Dernière ligne, quand
  * il y a lieu : `ends in 37` pendant le délai avant de conclure (en pas), puis le résultat,
  * `result: winner 1` ou `result: no winner`.
  */
@@ -236,7 +245,8 @@ export function describeState(state: MatchState): string {
     const y = player.y.toFixed(2)
     lines.push(
       `player ${player.slot}: x=${x} y=${y} facing=${player.facing} alive=${player.alive}` +
-        ` bombs=${player.bombCapacity} range=${player.range} speed=${player.speed}`,
+        ` bombs=${player.bombCapacity} range=${player.range} speed=${player.speed}` +
+        (player.bot ? ' bot' : ''),
     )
   }
 

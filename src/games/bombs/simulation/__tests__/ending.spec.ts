@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { isTraining, ticksLeft } from '../ending'
 import { createMatch, type MatchState } from '../match'
 import { END_DELAY_TICKS, FUSE_TICKS, MATCH_TICKS } from '../settings'
-import { firstPlayer, noBlocks, play, playerOf } from './helpers'
+import { burnTile, firstPlayer, noBlocks, play, playerOf } from './helpers'
 
 /** Un duel sur un terrain nu de 5 × 5 : la place 1 en haut à gauche, la place 2 en bas à droite. */
 const duel = (): MatchState => createMatch({ width: 5, height: 5, slots: [1, 2], ...noBlocks })
@@ -108,5 +108,85 @@ describe('une fois le résultat tombé', () => {
     const frozen = JSON.stringify(state)
     play(state, 100, 'right', true)
     expect(JSON.stringify(state)).toBe(frozen)
+  })
+})
+
+describe('avec des bots', () => {
+  // Sur un terrain de 5 × 5 : la place 1 est en (0, 0), la place 2 en (4, 4), la place 3 en
+  // (4, 0). Les éliminations passent par de vraies flammes (`burnTile`).
+
+  /** Un humain à la place 1, deux bots aux places 2 et 3. */
+  const withBots = (): MatchState =>
+    createMatch({ width: 5, height: 5, slots: [1, 2, 3], bots: [2, 3], ...noBlocks })
+  /** Un humain à la place 1, un bot à la place 2. */
+  const botDuel = (): MatchState =>
+    createMatch({ width: 5, height: 5, slots: [1, 2], bots: [2], ...noBlocks })
+
+  it("plus aucun humain en vie : la partie s'arrête après le délai, les bots debout gagnent ensemble", () => {
+    const state = withBots()
+    burnTile(state, 0, 0) // le seul humain
+    play(state, 1)
+    expect(playerOf(state, 1).alive).toBe(false)
+    expect(state.endsIn).toBe(END_DELAY_TICKS)
+
+    play(state, END_DELAY_TICKS - 1)
+    expect(state.result).toBeNull()
+    play(state, 1)
+    expect(state.result).toEqual({ winners: [2, 3] })
+  })
+
+  it('un bot qui tombe pendant le délai ne gagne pas', () => {
+    const state = withBots()
+    burnTile(state, 0, 0)
+    play(state, 1)
+    burnTile(state, 4, 0) // le bot de la place 3
+    play(state, END_DELAY_TICKS)
+    expect(state.result).toEqual({ winners: [2] })
+  })
+
+  it("tant qu'un humain et un autre joueur sont en vie, la partie continue", () => {
+    const state = withBots()
+    burnTile(state, 4, 0) // un bot tombe : il reste l'humain et un bot
+    play(state, 100)
+    expect(playerOf(state, 3).alive).toBe(false)
+    expect(state.endsIn).toBeNull()
+    expect(state.result).toBeNull()
+  })
+
+  it('le dernier debout gagne, bot ou humain', () => {
+    const lost = botDuel()
+    burnTile(lost, 0, 0)
+    play(lost, 1 + END_DELAY_TICKS)
+    expect(lost.result).toEqual({ winners: [2] })
+
+    const won = botDuel()
+    burnTile(won, 4, 4)
+    play(won, 1 + END_DELAY_TICKS)
+    expect(won.result).toEqual({ winners: [1] })
+  })
+
+  it('un humain et un bot éliminés au même pas : nul', () => {
+    const state = botDuel()
+    burnTile(state, 0, 0)
+    burnTile(state, 4, 4)
+    play(state, 1 + END_DELAY_TICKS)
+    expect(state.players.map((player) => player.alive)).toEqual([false, false])
+    expect(state.result).toEqual({ winners: [] })
+  })
+
+  it("un bot seul sur le terrain : un entraînement, qui dure tant qu'il est en vie", () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1], bots: [1], ...noBlocks })
+    play(state, 100)
+    expect(isTraining(state)).toBe(true)
+    expect(state.endsIn).toBeNull()
+    expect(state.result).toBeNull()
+  })
+
+  it("des bots sans aucun humain : la partie s'arrête dès le délai passé", () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1, 2], bots: [1, 2], ...noBlocks })
+    play(state, END_DELAY_TICKS)
+    expect(state.result).toBeNull()
+    play(state, 1)
+    expect(state.result).toEqual({ winners: [1, 2] })
   })
 })

@@ -137,6 +137,25 @@ sur la même case, on voit dans l'ordre : le joueur, la bombe, la flamme, le bon
 | relancer (la partie)   | `restart`        | `GameHook.restart`.                                                                        |
 | créer / lire / dessiner | `create` / `read` / `draw` |                                                                                 |
 | file d'attente / y mettre | `queue` / `enqueue` | Les bombes qui attendent d'exploser pendant un tick : `enqueueBombs`.                 |
+| bot                       | `bot`               | Un faux joueur que l'hôte fait tourner : `Player.bot`, `decideBot`.                   |
+| humain                    | `human`             | Un joueur qui n'est pas un bot : `hasLivingHuman`.                                    |
+| décider                   | `decide`            |                                                                                       |
+| remplir                   | `fill`              | `fillBotCommands`.                                                                    |
+| ne rien demander          | `idle`              | La commande vide : `IDLE`.                                                            |
+| danger / dangereux        | `danger` / `dangerous` | Une case qu'une bombe posée touchera, ou qui brûle.                                   |
+| sûr                       | `safe`              |                                                                                       |
+| fuir                      | `flee`              |                                                                                       |
+| creuser                   | `dig`               | Aller au bloc et poser. Pas `advance`, qui fait avancer la partie d'un tick.          |
+| poste                     | `spot`              | La case d'où le bot pose sa bombe.                                                    |
+| abri                      | `shelter`           |                                                                                       |
+| attendre                  | `wait`              |                                                                                       |
+| se caler                  | `settle`            | Rejoindre le centre de sa case.                                                       |
+| atteindre                 | `reach`             |                                                                                       |
+| premier pas (d'un chemin) | `first move`        | Pas `step` ni `tick`.                                                                 |
+| case d'une explosion      | `blast tile`        | `forEachBlastTile`.                                                                   |
+| marge de sécurité         | `safety margin`     | `BOT_SAFETY_MARGIN`.                                                                  |
+| mémoire de travail        | `workspace`         | Des tableaux réutilisés d'une décision à l'autre ; ce n'est pas de l'état.            |
+| nombre de bots            | `bot count`         | `botCount`.                                                                           |
 
 ### Les mots de l'application
 
@@ -480,7 +499,8 @@ suit sa déclaration. Les gabarits Vue et le CSS, peu nombreux, sont repris à l
 
 Pour les prochaines étapes. Chacun sera confirmé dans le plan de l'étape concernée. Ceux de
 l'étape 3 (bombe, explosion, flamme, bloc, portée, graine) et de l'étape 4 (bonus, victoire,
-défaite) l'ont été : ils sont passés en section 2.
+défaite) l'ont été : ils sont passés en section 2. Ceux de l'étape 5 (les bots) n'étaient pas
+prévus ici : ils ont été ajoutés directement en section 2.
 
 | Français                | Anglais             |
 | ----------------------- | ------------------- |

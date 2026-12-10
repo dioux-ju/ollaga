@@ -67,3 +67,13 @@ export function play(
 ): void {
   for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: bomb && i === 0 }])
 }
+
+/**
+ * Fait brûler la case (x, y) pendant le prochain pas : le joueur qui s'y trouve est éliminé par
+ * les vraies règles, sans qu'un test écrive `alive = false` à la main.
+ */
+export function burnTile(state: MatchState, x: number, y: number): void {
+  // 2 pas restants : la flamme vieillit d'un pas au début du pas suivant, et brûle encore au
+  // moment où les joueurs sont jugés.
+  state.flames.push({ x, y, ticksLeft: 2 })
+}

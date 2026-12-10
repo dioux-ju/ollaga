@@ -6,6 +6,11 @@
 // dans les flammes pendant cette seconde ne gagne pas. Enfin elle a son résultat, et plus rien
 // ne bouge.
 //
+// Avec des bots, une partie est jouée aussi quand plus aucun humain n'est en vie, même s'il
+// reste plusieurs bots : personne ne veut regarder des bots jouer entre eux. Le même délai
+// court, et les bots encore debout à la fin gagnent ensemble. C'est le seul endroit des règles
+// qui distingue un bot d'un humain.
+//
 // Le chrono est l'autre façon de finir : à zéro, la partie est nulle, quel que soit le nombre de
 // joueurs en vie.
 import type { Slot } from './arena'
@@ -18,7 +23,12 @@ export interface MatchResult {
   winners: Slot[]
 }
 
-/** Vrai pour une partie à un seul joueur : un entraînement, sans vainqueur. */
+/**
+ * Vrai pour une partie à un seul joueur : un entraînement, sans vainqueur.
+ *
+ * Que ce joueur soit un humain ou un bot : un bot seul sur le terrain n'existe pas pour un
+ * joueur, mais c'est ainsi que les tests vérifient qu'un bot sait survivre.
+ */
 export function isTraining(state: MatchState): boolean {
   return state.players.length === 1
 }
@@ -52,20 +62,37 @@ export function checkEnding(state: MatchState): void {
 }
 
 /**
- * Vrai quand le sort de la partie est jeté : il reste au plus un joueur en vie. Un entraînement,
- * lui, dure tant que son seul joueur est en vie.
+ * Vrai quand le sort de la partie est jeté : il reste au plus un joueur en vie, ou plus aucun
+ * humain en vie. Un entraînement, lui, dure tant que son seul joueur est en vie.
  */
 function isPlayed(state: MatchState): boolean {
-  return countAlive(state) <= (isTraining(state) ? 0 : 1)
+  if (isTraining(state)) return countAlive(state) === 0
+  return countAlive(state) <= 1 || !hasLivingHuman(state)
 }
 
-/** Les places des vainqueurs : le seul joueur en vie, sauf dans un entraînement. */
+/**
+ * Les places des vainqueurs : tous les joueurs encore en vie quand le délai finit, dans l'ordre
+ * de la liste. Aucun dans un entraînement.
+ *
+ * La règle tient en une phrase parce que le délai ne démarre que dans deux cas : il reste au
+ * plus un joueur (le dernier debout gagne, ou personne), ou il ne reste que des bots (ils
+ * gagnent ensemble).
+ */
 function findWinners(state: MatchState): Slot[] {
-  if (isTraining(state) || countAlive(state) !== 1) return []
+  if (isTraining(state)) return []
+  const winners: Slot[] = []
   for (const player of state.players) {
-    if (player.alive) return [player.slot]
+    if (player.alive) winners.push(player.slot)
   }
-  return []
+  return winners
+}
+
+/** Vrai s'il reste au moins un humain en vie. */
+function hasLivingHuman(state: MatchState): boolean {
+  for (const player of state.players) {
+    if (player.alive && !player.bot) return true
+  }
+  return false
 }
 
 /** Le nombre de joueurs en vie. */
