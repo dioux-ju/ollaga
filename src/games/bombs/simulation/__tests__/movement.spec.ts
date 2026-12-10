@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { move, type Direction } from '../movement'
-import { TICK_DURATION, BASE_SPEED } from '../settings'
+import { TICK_DURATION, BASE_SPEED, MAX_SPEED } from '../settings'
 import { createArena, isWalkable, type Position } from '../arena'
 
 const arena = createArena(5, 5)
@@ -180,13 +180,17 @@ function overlaps(position: Position, bomb: Position): boolean {
  *
  * @param bombEvery avec un nombre, le joueur pose une bombe sous lui tous les `bombEvery` pas ;
  *   elle disparaît au bout de 150 pas, comme une vraie
+ * @param speed la vitesse du joueur, en cases par seconde ; par défaut, celle du départ
  * @returns la distance parcourue en cases, le nombre de pas où une bombe a changé son
  *   déplacement, et parmi eux le nombre de virages refusés
  */
-function walk(bombEvery?: number): { distance: number; hindered: number; refusedTurns: number } {
+function walk(
+  bombEvery?: number,
+  speed = BASE_SPEED,
+): { distance: number; hindered: number; refusedTurns: number } {
   const bigArena = createArena(13, 11)
   const directions = ['up', 'down', 'left', 'right'] as const
-  const distance = BASE_SPEED * TICK_DURATION
+  const distance = speed * TICK_DURATION
 
   let seed = 12345
   const random = (maximum: number): number => {
@@ -269,6 +273,13 @@ it('ne se coince jamais dans ses bombes et ne les retraverse jamais (les mêmes 
   const { distance, hindered, refusedTurns } = walk(40)
   expect(distance).toBeGreaterThan(10)
   // La promenade a vraiment rencontré ses bombes : de face, et en tournant vers elles.
+  expect(hindered).toBeGreaterThan(20)
+  expect(refusedTurns).toBeGreaterThan(0)
+})
+
+it('ne triche pas davantage à la vitesse maximale (les mêmes touches, 6 cases par seconde, une bombe tous les 40 pas)', () => {
+  const { distance, hindered, refusedTurns } = walk(40, MAX_SPEED)
+  expect(distance).toBeGreaterThan(10)
   expect(hindered).toBeGreaterThan(20)
   expect(refusedTurns).toBeGreaterThan(0)
 })

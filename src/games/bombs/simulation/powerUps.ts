@@ -9,9 +9,16 @@
 // Un bonus vit dans l'une de deux listes de la partie : `hiddenPowerUps` tant qu'on ne le voit
 // pas, `powerUps` une fois au sol. Le faire apparaître, c'est le passer de l'une à l'autre.
 import { BLOCK, tileAt, type Arena } from './arena'
-import type { MatchState } from './match'
+import type { MatchState, Player } from './match'
 import { randomInt, type Random } from './random'
-import { POWER_UP_DENSITY, POWER_UP_SHARES } from './settings'
+import {
+  MAX_BOMB_CAPACITY,
+  MAX_RANGE,
+  MAX_SPEED,
+  POWER_UP_DENSITY,
+  POWER_UP_SHARES,
+  SPEED_GAIN,
+} from './settings'
 
 /** Les trois sortes de bonus. */
 export type PowerUpKind = 'bomb' | 'range' | 'speed'
@@ -113,6 +120,28 @@ export function revealPowerUp(state: MatchState, x: number, y: number): void {
 export function destroyPowerUp(state: MatchState, x: number, y: number): void {
   const index = indexAt(state.powerUps, x, y)
   if (index !== -1) state.powerUps.splice(index, 1)
+}
+
+/**
+ * Le joueur ramasse le bonus de sa case, s'il y en a un : l'effet s'applique, le bonus disparaît.
+ *
+ * La case d'un joueur est celle où se trouve son centre, comme pour poser une bombe ou être
+ * touché par une flamme. Chaque valeur a un plafond : arrivé au maximum, le joueur ramasse
+ * quand même le bonus, qui disparaît sans effet. Il le retire ainsi aux autres.
+ */
+export function pickUpPowerUp(state: MatchState, player: Player): void {
+  const index = indexAt(state.powerUps, Math.round(player.x), Math.round(player.y))
+  if (index === -1) return
+  const [powerUp] = state.powerUps.splice(index, 1)
+  if (!powerUp) return
+
+  if (powerUp.kind === 'bomb') {
+    player.bombCapacity = Math.min(player.bombCapacity + 1, MAX_BOMB_CAPACITY)
+  } else if (powerUp.kind === 'range') {
+    player.range = Math.min(player.range + 1, MAX_RANGE)
+  } else {
+    player.speed = Math.min(player.speed + SPEED_GAIN, MAX_SPEED)
+  }
 }
 
 /** La position, dans cette liste, du bonus de la case (x, y) ; -1 s'il n'y en a pas. */

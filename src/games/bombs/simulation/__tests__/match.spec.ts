@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { BLOCK } from '../arena'
 import { type Direction } from '../movement'
 import { advance, createMatch, describeState, type MatchState } from '../match'
+import { MAX_SPEED } from '../settings'
 import { noBlocks, play } from './helpers'
 
 /** La grille classique, sans bloc : les blocs ont leurs propres tests, en fin de fichier. */
@@ -14,8 +15,8 @@ describe('createMatch', () => {
     const state = createMatch({ ...classic, slots: [1, 2] })
     expect(state.tick).toBe(0)
     expect(state.players).toEqual([
-      { slot: 1, x: 0, y: 0, facing: 'down', bombCapacity: 1, range: 2, alive: true },
-      { slot: 2, x: 12, y: 10, facing: 'down', bombCapacity: 1, range: 2, alive: true },
+      { slot: 1, x: 0, y: 0, facing: 'down', bombCapacity: 1, range: 2, speed: 3.5, alive: true },
+      { slot: 2, x: 12, y: 10, facing: 'down', bombCapacity: 1, range: 2, speed: 3.5, alive: true },
     ])
     // Aucune bombe n'est posée au début, et rien ne brûle.
     expect(state.bombs).toEqual([])
@@ -61,6 +62,19 @@ describe('advance', () => {
       ])
     expect(state.players[0]?.x).toBeCloseTo(3.5, 6)
     expect(state.players[1]?.x).toBeCloseTo(8.5, 6)
+  })
+
+  it('chaque joueur avance à sa propre vitesse', () => {
+    const state = createMatch({ ...classic, slots: [1, 2] })
+    const fast = state.players[1]
+    if (fast) fast.speed = MAX_SPEED
+    for (let i = 0; i < 60; i++)
+      advance(state, [
+        { direction: 'right', bomb: false },
+        { direction: 'left', bomb: false },
+      ])
+    expect(state.players[0]?.x).toBeCloseTo(3.5, 6)
+    expect(state.players[1]?.x).toBeCloseTo(6, 6) // parti de 12, à 6 cases par seconde
   })
 
   it('le joueur sort de sa bombe et ne peut plus y revenir', () => {
@@ -117,7 +131,7 @@ describe('describeState', () => {
         '.....',
         '.#.#.',
         '.....',
-        'player 1: x=0.00 y=0.00 facing=down alive=true',
+        'player 1: x=0.00 y=0.00 facing=down alive=true bombs=1 range=2 speed=3.5',
       ].join('\n'),
     )
   })
@@ -134,7 +148,7 @@ describe('describeState', () => {
         '.....',
         '.#.#.',
         '.....',
-        'player 1: x=1.17 y=0.00 facing=right alive=true',
+        'player 1: x=1.17 y=0.00 facing=right alive=true bombs=1 range=2 speed=3.5',
         'bomb 1: x=0 y=0 range=2 fuse=130',
       ].join('\n'),
     )
@@ -155,7 +169,9 @@ describe('describeState', () => {
     if (player) player.alive = false
     const lines = describeState(state).split('\n')
     expect(lines[1]).toBe('.....')
-    expect(lines[6]).toBe('player 1: x=0.00 y=0.00 facing=down alive=false')
+    expect(lines[6]).toBe(
+      'player 1: x=0.00 y=0.00 facing=down alive=false bombs=1 range=2 speed=3.5',
+    )
   })
 })
 

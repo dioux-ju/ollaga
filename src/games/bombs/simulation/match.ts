@@ -19,7 +19,7 @@ import {
 import { createRandom } from './random'
 import { bombAt, burnFuses, placeBomb, type Bomb } from './bombs'
 import { ageFlames, eliminatePlayers, explodeBombs, flameAt, type Flame } from './blast'
-import { hidePowerUps, powerUpAt, type PowerUp, type PowerUpKind } from './powerUps'
+import { hidePowerUps, pickUpPowerUp, powerUpAt, type PowerUp, type PowerUpKind } from './powerUps'
 
 /** Un joueur dans la partie. */
 export interface Player {
@@ -34,6 +34,8 @@ export interface Player {
   bombCapacity: number
   /** La portée de ses bombes, en cases dans chaque direction. */
   range: number
+  /** Sa vitesse, en cases par seconde. */
+  speed: number
   /** Faux une fois éliminé : il ne bouge plus, ne pose plus, n'est plus dessiné. */
   alive: boolean
 }
@@ -71,9 +73,6 @@ export interface MatchState {
   powerUps: PowerUp[]
 }
 
-/** Distance que parcourt un joueur en un pas, en cases. */
-const DISTANCE_PER_TICK = BASE_SPEED * TICK_DURATION
-
 /**
  * Crée une partie prête à démarrer : le terrain avec ses blocs, les bonus cachés dessous, et
  * chaque joueur sur le départ de sa place.
@@ -110,6 +109,7 @@ export function createMatch(options: {
       facing: 'down',
       bombCapacity: STARTING_BOMB_CAPACITY,
       range: STARTING_RANGE,
+      speed: BASE_SPEED,
       alive: true,
     }
   })
@@ -145,9 +145,12 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
   // 2. Les mèches raccourcissent.
   burnFuses(state.bombs)
 
-  // 3. Chaque joueur en vie se tourne, se déplace, puis pose sa bombe s'il l'a demandé. Une
-  //    bombe posée pendant ce pas garde sa mèche entière : elle ne raccourcira qu'au pas suivant.
-  //    Un joueur éliminé ne fait plus rien ; ses bombes déjà posées restent, et exploseront.
+  // 3. Chaque joueur en vie se tourne, se déplace à sa vitesse, ramasse le bonus de sa case,
+  //    puis pose sa bombe s'il l'a demandé. Une bombe posée pendant ce pas garde sa mèche
+  //    entière : elle ne raccourcira qu'au pas suivant. Un joueur éliminé ne fait plus rien ; ses
+  //    bombes déjà posées restent, et exploseront. Les joueurs passent dans l'ordre de la liste :
+  //    à deux sur la même case au même pas, le bonus va au premier, celui de la plus petite
+  //    place tant que les places sont données dans l'ordre à `createMatch`.
   state.players.forEach((player, index) => {
     if (!player.alive) return
 
@@ -158,10 +161,14 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
       // Le joueur se tourne vers la direction demandée, même s'il est bloqué.
       player.facing = direction
       // Les bombes posées font obstacle, sauf celle qu'il chevauche encore (voir movement.ts).
-      const position = move(state.arena, state.bombs, player, direction, DISTANCE_PER_TICK)
+      const distance = player.speed * TICK_DURATION
+      const position = move(state.arena, state.bombs, player, direction, distance)
       player.x = position.x
       player.y = position.y
     }
+
+    // Même à l'arrêt : un bonus peut apparaître sous ses pieds.
+    pickUpPowerUp(state, player)
 
     if (command?.bomb) placeBomb(state, player)
   })
@@ -187,8 +194,8 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
  * lettre de sa sorte en majuscule (`B`, `R`, `S`) à la place du `+` ; un bonus au sol, la même
  * lettre en minuscule. Quand plusieurs choses sont sur la même case, on en voit une seule, dans
  * cet ordre : le joueur, la bombe, la flamme, le bonus au sol, la case. Puis une ligne par
- * joueur, éliminé ou non, avec sa position exacte, et une ligne par bombe (le chiffre est la
- * place du poseur).
+ * joueur, éliminé ou non, avec sa position exacte et ses trois valeurs (nombre de bombes, portée,
+ * vitesse), et une ligne par bombe (le chiffre est la place du poseur).
  */
 export function describeState(state: MatchState): string {
   const { arena, players, bombs, flames } = state
@@ -209,7 +216,10 @@ export function describeState(state: MatchState): string {
   for (const player of players) {
     const x = player.x.toFixed(2)
     const y = player.y.toFixed(2)
-    lines.push(`player ${player.slot}: x=${x} y=${y} facing=${player.facing} alive=${player.alive}`)
+    lines.push(
+      `player ${player.slot}: x=${x} y=${y} facing=${player.facing} alive=${player.alive}` +
+        ` bombs=${player.bombCapacity} range=${player.range} speed=${player.speed}`,
+    )
   }
 
   for (const bomb of bombs) {

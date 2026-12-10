@@ -3,9 +3,19 @@ import { describe, expect, it } from 'vitest'
 
 import { BLOCK, EMPTY, tileAt } from '../arena'
 import { flameAt } from '../blast'
-import { createMatch, type MatchState } from '../match'
-import { FLAME_TICKS, GRID_SIZES } from '../settings'
-import { arena7, bomb, hideUnderBlock, noBlocks, play, setTile } from './helpers'
+import { advance, createMatch, type MatchState } from '../match'
+import { type PowerUpKind } from '../powerUps'
+import {
+  BASE_SPEED,
+  FLAME_TICKS,
+  FUSE_TICKS,
+  GRID_SIZES,
+  MAX_BOMB_CAPACITY,
+  MAX_RANGE,
+  MAX_SPEED,
+  STARTING_BOMB_CAPACITY,
+} from '../settings'
+import { arena7, bomb, firstPlayer, hideUnderBlock, noBlocks, play, setTile } from './helpers'
 
 /** Une partie sur la grille classique, avec ses blocs et ses bonus tirés à cette graine. */
 const classic = (seed: number, options: { powerUpDensity?: number } = {}): MatchState =>
@@ -149,6 +159,84 @@ describe('une flamme détruit un bonus au sol', () => {
     play(state, 59)
     expect(state.powerUps).toHaveLength(1)
     play(state, 1) // pas 60 : la seconde explose
+    expect(state.powerUps).toEqual([])
+  })
+})
+
+describe('ramasser', () => {
+  /** Une partie nue de 5 × 5 : le joueur en (0, 0), un bonus au sol deux cases à sa droite. */
+  const withPowerUp = (kind: PowerUpKind): MatchState => {
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
+    state.powerUps.push({ x: 2, y: 0, kind })
+    return state
+  }
+
+  it('le bonus est ramassé au pas où le centre du joueur entre dans sa case', () => {
+    const state = withPowerUp('bomb')
+    play(state, 25, 'right') // x ≈ 1,46 : encore dans la case 1
+    expect(state.powerUps).toHaveLength(1)
+    play(state, 1, 'right') // x ≈ 1,52 : dans la case 2
+    expect(state.powerUps).toEqual([])
+    expect(firstPlayer(state).bombCapacity).toBe(STARTING_BOMB_CAPACITY + 1)
+  })
+
+  it.each([
+    ['bomb', { bombCapacity: 2, range: 2, speed: 3.5 }],
+    ['range', { bombCapacity: 1, range: 3, speed: 3.5 }],
+    ['speed', { bombCapacity: 1, range: 2, speed: 4 }],
+  ] as const)('un bonus %s améliore une seule chose', (kind, expected) => {
+    const state = withPowerUp(kind)
+    play(state, 26, 'right')
+    expect(firstPlayer(state)).toMatchObject(expected)
+  })
+
+  it.each([
+    ['bomb', 'bombCapacity', MAX_BOMB_CAPACITY],
+    ['range', 'range', MAX_RANGE],
+    ['speed', 'speed', MAX_SPEED],
+  ] as const)('au maximum, un bonus %s est ramassé sans effet', (kind, field, max) => {
+    const state = withPowerUp(kind)
+    firstPlayer(state)[field] = max
+    play(state, 26, 'right')
+    expect(state.powerUps).toEqual([])
+    expect(firstPlayer(state)[field]).toBe(max)
+  })
+
+  it('la vitesse monte de 0,5 par bonus, de 3,5 à 6 cases par seconde, pas au-delà', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
+    const speeds: number[] = []
+    for (let i = 0; i < 6; i++) {
+      state.powerUps.push({ x: 0, y: 0, kind: 'speed' }) // sous ses pieds : ramassé sans bouger
+      play(state, 1)
+      speeds.push(firstPlayer(state).speed)
+    }
+    expect(speeds).toEqual([4, 4.5, 5, 5.5, 6, 6])
+  })
+
+  it('à deux sur la case au même pas, le bonus va au joueur de la plus petite place', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1, 2], ...noBlocks })
+    for (const player of state.players) Object.assign(player, { x: 2, y: 2 })
+    state.powerUps.push({ x: 2, y: 2, kind: 'range' })
+    advance(state, [])
+    expect(state.players.map((player) => player.range)).toEqual([3, 2])
+    expect(state.powerUps).toEqual([])
+  })
+
+  it('un joueur éliminé ne ramasse rien', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
+    firstPlayer(state).alive = false
+    state.powerUps.push({ x: 0, y: 0, kind: 'speed' })
+    play(state, 1)
+    expect(state.powerUps).toHaveLength(1)
+    expect(firstPlayer(state).speed).toBe(BASE_SPEED)
+  })
+
+  it("les bonus d'un joueur éliminé disparaissent avec lui : rien ne tombe au sol", () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
+    Object.assign(firstPlayer(state), { bombCapacity: 3, range: 4, speed: 5 })
+    play(state, 1, null, true) // il pose, et reste sur sa bombe
+    play(state, FUSE_TICKS)
+    expect(firstPlayer(state).alive).toBe(false)
     expect(state.powerUps).toEqual([])
   })
 })
