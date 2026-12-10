@@ -20,6 +20,7 @@ import { createRandom } from './random'
 import { bombAt, burnFuses, placeBomb, type Bomb } from './bombs'
 import { ageFlames, eliminatePlayers, explodeBombs, flameAt, type Flame } from './blast'
 import { hidePowerUps, pickUpPowerUp, powerUpAt, type PowerUp, type PowerUpKind } from './powerUps'
+import { checkEnding, type MatchResult } from './ending'
 
 /** Un joueur dans la partie. */
 export interface Player {
@@ -71,6 +72,10 @@ export interface MatchState {
   hiddenPowerUps: PowerUp[]
   /** Les bonus au sol, qu'on ramasse en marchant dessus. */
   powerUps: PowerUp[]
+  /** Pas restants avant de conclure ; null tant qu'il reste plus d'un joueur en vie. */
+  endsIn: number | null
+  /** Le résultat ; null tant que la partie dure. */
+  result: MatchResult | null
 }
 
 /**
@@ -122,6 +127,8 @@ export function createMatch(options: {
     flames: [],
     hiddenPowerUps,
     powerUps: [],
+    endsIn: null,
+    result: null,
   }
 }
 
@@ -133,11 +140,16 @@ export function createMatch(options: {
  * Cet ordre fixe les durées exactes : une bombe posée au pas T explose au pas T + 150, et ses
  * flammes brûlent pendant 30 pas, celui de l'explosion compris.
  *
+ * Une partie qui a son résultat est finie : la faire avancer ne change plus rien.
+ *
  * @param state la partie à faire avancer
  * @param commands la commande de chaque joueur, dans l'ordre de `state.players` ; une commande
  *   absente vaut « rien »
  */
 export function advance(state: MatchState, commands: ReadonlyArray<Command>): void {
+  // Une partie finie ne bouge plus : ni les joueurs, ni les mèches, ni le compteur de pas.
+  if (state.result) return
+
   // 1. Les flammes vieillissent ; celles qui s'éteignent disparaissent, et le bonus qui
   //    attendait dessous apparaît.
   ageFlames(state)
@@ -148,7 +160,7 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
   // 3. Chaque joueur en vie se tourne, se déplace à sa vitesse, ramasse le bonus de sa case,
   //    puis pose sa bombe s'il l'a demandé. Une bombe posée pendant ce pas garde sa mèche
   //    entière : elle ne raccourcira qu'au pas suivant. Un joueur éliminé ne fait plus rien ; ses
-  //    bombes déjà posées restent, et exploseront. Les joueurs passent dans l'ordre de la liste :
+  //    bombes déjà posées restent, et exploseront tant que la partie dure. Les joueurs passent dans l'ordre de la liste :
   //    à deux sur la même case au même pas, le bonus va au premier, celui de la plus petite
   //    place tant que les places sont données dans l'ordre à `createMatch`.
   state.players.forEach((player, index) => {
@@ -183,6 +195,10 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
 
   // 6. Le compteur de pas avance.
   state.tick += 1
+
+  // 7. La fin de partie : le délai avant de conclure, le résultat, le chrono (voir ending.ts).
+  //    C'est le dernier temps : il juge le pas une fois que tout s'y est passé.
+  checkEnding(state)
 }
 
 /**
@@ -195,7 +211,9 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
  * lettre en minuscule. Quand plusieurs choses sont sur la même case, on en voit une seule, dans
  * cet ordre : le joueur, la bombe, la flamme, le bonus au sol, la case. Puis une ligne par
  * joueur, éliminé ou non, avec sa position exacte et ses trois valeurs (nombre de bombes, portée,
- * vitesse), et une ligne par bombe (le chiffre est la place du poseur).
+ * vitesse), et une ligne par bombe (le chiffre est la place du poseur). Dernière ligne, quand
+ * il y a lieu : `ends in 37` pendant le délai avant de conclure (en pas), puis le résultat,
+ * `result: winner 1` ou `result: no winner`.
  */
 export function describeState(state: MatchState): string {
   const { arena, players, bombs, flames } = state
@@ -224,6 +242,13 @@ export function describeState(state: MatchState): string {
 
   for (const bomb of bombs) {
     lines.push(`bomb ${bomb.owner}: x=${bomb.x} y=${bomb.y} range=${bomb.range} fuse=${bomb.fuse}`)
+  }
+
+  if (state.result) {
+    const { winners } = state.result
+    lines.push(winners.length > 0 ? `result: winner ${winners.join(' ')}` : 'result: no winner')
+  } else if (state.endsIn !== null) {
+    lines.push(`ends in ${state.endsIn}`)
   }
 
   return lines.join('\n')

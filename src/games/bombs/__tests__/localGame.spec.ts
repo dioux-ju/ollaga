@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { startLocalGame, type LocalGame } from '../localGame'
 import { createGameScene, type GameScene } from '../rendering/gameScene'
-import { TICK_DURATION, BASE_SPEED } from '../simulation/settings'
+import { TICK_DURATION, BASE_SPEED, MATCH_TICKS } from '../simulation/settings'
 
 vi.mock('../rendering/gameScene')
 
@@ -157,7 +157,7 @@ describe('startLocalGame', () => {
     expect(window.__ollaga?.game?.state()).toContain('bomb 1: x=0 y=0 range=2 fuse=148')
   })
 
-  it("relance une partie neuve 1,5 seconde après chaque élimination, sans rien garder de l'ancienne", () => {
+  it("laisse le résultat 3 secondes à l'écran, puis démarre une partie neuve qui ne garde rien de l'ancienne", () => {
     game = startLocalGame(canvas)
     const hook = window.__ollaga?.game
 
@@ -172,35 +172,91 @@ describe('startLocalGame', () => {
       return { state, previous: { ...previous?.[0] } }
     }
 
-    // Première élimination, hors du coin : le joueur reste sur sa bombe, une case à droite.
+    // Première fin : le joueur reste sur sa bombe, une case à droite du coin. Le crochet joue le
+    // délai d'une seconde et bien au-delà : le résultat tombe, mais lui ne relance jamais rien.
     hook?.advance(18, 'right')
     hook?.advance(1, null, true)
     hook?.advance(150)
     expect(hook?.state()).toContain('alive=false')
-    hook?.advance(300) // le crochet, lui, ne relance jamais tout seul
-    expect(hook?.state()).toContain('alive=false')
+    hook?.advance(300)
+    expect(hook?.state()).toContain('result: no winner')
 
-    let image = playFrame() // première image : aucun temps écoulé, aucun pas joué
-    for (let i = 0; i < 29; i++) image = playFrame() // 87 pas sans personne : pas encore 1,5 s
-    expect(image.state?.players[0]?.alive).toBe(false)
+    let image = playFrame() // première image : aucun temps écoulé, aucun pas compté
+    for (let i = 0; i < 59; i++) image = playFrame() // 177 pas d'affichage : pas encore 3 secondes
+    expect(image.state?.result).toEqual({ winners: [] })
 
-    // Le 90e pas est le dernier de l'image suivante : elle montre la partie neuve telle quelle.
+    // Le 180e pas est le dernier de l'image suivante : elle montre la partie neuve telle quelle.
     image = playFrame()
     expect(image.state?.tick).toBe(0)
+    expect(image.state?.result).toBeNull()
+    expect(image.state?.endsIn).toBeNull()
     expect(image.state?.players[0]).toMatchObject({ x: 0, y: 0, alive: true })
     expect(image.state?.bombs).toEqual([])
     expect(image.state?.flames).toEqual([])
+    expect(image.state?.powerUps).toEqual([])
     // La position d'avant est repartie du coin. Sans cela, cette image ferait glisser le pion
     // depuis l'endroit de l'élimination.
     expect(image.previous).toEqual({ x: 0, y: 0 })
 
-    // Seconde élimination : le délai repart de zéro, la première ne l'a pas raccourci.
+    // Seconde fin : cette fois ce sont les images qui jouent le délai d'une seconde, puis les
+    // 3 secondes repartent de zéro.
     hook?.advance(1, null, true)
     hook?.advance(150)
-    for (let i = 0; i < 20; i++) image = playFrame() // 60 pas : une seconde
-    expect(image.state?.players[0]?.alive).toBe(false)
-    for (let i = 0; i < 10; i++) image = playFrame() // 30 pas de plus : 1,5 seconde
+    for (let i = 0; i < 20; i++) image = playFrame() // 60 pas : le résultat tombe au dernier
+    expect(image.state?.result).toEqual({ winners: [] })
+    for (let i = 0; i < 59; i++) image = playFrame() // 177 pas d'affichage
+    expect(image.state?.result).not.toBeNull()
+    image = playFrame()
     expect(image.state?.players[0]?.alive).toBe(true)
+  })
+
+  it("une fois le résultat tombé, l'image montre le joueur immobile, là où il s'est arrêté", () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.restart(42) // sur ce terrain, un bloc arrête le joueur au centre de la case (1, 0)
+    hook?.advance(MATCH_TICKS - 10, 'right') // il reste 10 pas au chrono
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }))
+    nextFrame(1000) // première image : aucun pas
+    for (let i = 1; i <= 4; i++) nextFrame(1000 + i * 50) // 12 pas : le chrono tombe au 10e
+
+    const [state, previous] = draw.mock.lastCall ?? []
+    expect(state?.result).toEqual({ winners: [] })
+    expect(state?.players[0]?.x).toBeCloseTo(1 - 10 * ONE_TICK, 6) // il marchait encore
+    // La position d'avant a rejoint la position actuelle : quel que soit le lissage, le pion ne
+    // tremble pas entre les deux.
+    expect(previous?.[0]?.x).toBe(state?.players[0]?.x)
+  })
+
+  it("une frappe d'Espace pendant l'affichage du résultat ne pose pas de bombe dans la partie suivante", () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.advance(1, null, true)
+    hook?.advance(150 + 60) // éliminé, puis le résultat
+
+    let time = 1000
+    nextFrame(time) // première image : aucun pas
+    for (let i = 0; i < 59; i++) nextFrame((time += 50)) // 177 pas d'affichage
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))
+    nextFrame((time += 50)) // la relance, au dernier pas de cette image
+    nextFrame((time += 50)) // trois pas de la partie neuve
+
+    const [state] = draw.mock.lastCall ?? []
+    expect(state?.tick).toBe(3)
+    expect(state?.bombs).toEqual([])
+  })
+
+  it("en pause, les 3 secondes du résultat ne s'écoulent pas", () => {
+    game = startLocalGame(canvas)
+    const hook = window.__ollaga?.game
+    hook?.advance(1, null, true)
+    hook?.advance(150 + 60)
+    hook?.pause(true)
+
+    let time = 1000
+    nextFrame(time)
+    for (let i = 0; i < 100; i++) nextFrame((time += 50))
+    expect(hook?.state()).toContain('result: no winner')
   })
 
   it('le crochet relance une partie sur demande', () => {

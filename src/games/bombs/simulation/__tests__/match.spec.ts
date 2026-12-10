@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { BLOCK } from '../arena'
 import { type Direction } from '../movement'
 import { advance, createMatch, describeState, type MatchState } from '../match'
-import { MAX_SPEED } from '../settings'
-import { noBlocks, play } from './helpers'
+import { END_DELAY_TICKS, MAX_SPEED } from '../settings'
+import { noBlocks, play, playerOf } from './helpers'
 
 /** La grille classique, sans bloc : les blocs ont leurs propres tests, en fin de fichier. */
 const classic = { width: 13, height: 11, ...noBlocks }
@@ -172,6 +172,25 @@ describe('describeState', () => {
     expect(lines[6]).toBe(
       'player 1: x=0.00 y=0.00 facing=down alive=false bombs=1 range=2 speed=3.5',
     )
+  })
+})
+
+describe('la fin de partie dans le texte de débogage', () => {
+  it('dit où en est la fin de partie', () => {
+    const state = createMatch({ ...classic, slots: [1, 2] })
+    expect(describeState(state)).not.toContain('ends in')
+    playerOf(state, 2).alive = false
+    play(state, 1)
+    expect(describeState(state)).toContain('ends in 60')
+    play(state, END_DELAY_TICKS)
+    expect(describeState(state)).toContain('result: winner 1')
+    expect(describeState(state)).not.toContain('ends in')
+  })
+
+  it('écrit « no winner » quand personne ne gagne', () => {
+    const state = createMatch({ ...classic, slots: [1] })
+    state.result = { winners: [] }
+    expect(describeState(state)).toContain('result: no winner')
   })
 })
 

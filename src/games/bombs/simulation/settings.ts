@@ -79,3 +79,21 @@ export type GridSize = keyof typeof GRID_SIZES
 
 /** La taille utilisée tant que personne n'en a choisi une autre. */
 export const DEFAULT_GRID_SIZE: GridSize = 'classic'
+
+/** Durée d'une partie, en secondes : c'est le chrono. À zéro, la partie est nulle. */
+export const MATCH_DURATION = 180
+
+/** La même durée, en pas de simulation (10 800). */
+export const MATCH_TICKS = Math.round(MATCH_DURATION * TICKS_PER_SECOND)
+
+/** Délai, en secondes, entre le moment où il ne reste qu'un joueur ou aucun et la conclusion. */
+export const END_DELAY = 1
+
+/** Le même délai, en pas de simulation (60). */
+export const END_DELAY_TICKS = Math.round(END_DELAY * TICKS_PER_SECOND)
+
+/** Durée d'affichage du résultat, en secondes, avant la suite. */
+export const RESULT_DISPLAY_DURATION = 3
+
+/** La même durée, en pas de simulation (180). */
+export const RESULT_DISPLAY_TICKS = Math.round(RESULT_DISPLAY_DURATION * TICKS_PER_SECOND)

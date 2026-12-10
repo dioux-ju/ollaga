@@ -14,14 +14,8 @@ import {
   MAX_TICKS_PER_FRAME,
   GRID_SIZES,
   DEFAULT_GRID_SIZE,
+  RESULT_DISPLAY_TICKS,
 } from './simulation/settings'
-
-/**
- * Délai avant qu'une partie neuve démarre quand plus aucun joueur n'est en vie, en pas de
- * simulation (90 pas : 1,5 seconde). Ce n'est pas un réglage du jeu : cette relance automatique
- * est provisoire, en attendant la fin de partie (étape 4).
- */
-const RESTART_DELAY_TICKS = 90
 
 /** Ce que le jeu offre à celui qui l'a démarré. */
 export interface LocalGame {
@@ -97,21 +91,16 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
     })
   }
 
-  /** Vrai tant qu'au moins un joueur est en vie. */
-  function isAnyoneAlive(): boolean {
-    for (const player of state.players) {
-      if (player.alive) return true
-    }
-    return false
-  }
-
-  /** Nombre de pas joués par la boucle depuis que plus aucun joueur n'est en vie. */
-  let ticksWithNobody = 0
+  /**
+   * Nombre de pas comptés par la boucle depuis que la partie a son résultat. Pendant ce temps
+   * la partie est figée : c'est l'arrêt sur image, le temps de lire le résultat.
+   */
+  let resultTicks = 0
 
   /** Abandonne la partie en cours et en démarre une neuve ; avec une graine, sur ce terrain-là. */
   function restart(seed?: number): void {
     state = createLocalMatch(seed)
-    ticksWithNobody = 0
+    resultTicks = 0
     // Les positions d'avant repartent des départs. Sans cela, la première image ferait glisser
     // le joueur depuis l'endroit où il a été éliminé jusqu'à son coin.
     savePositions()
@@ -125,15 +114,23 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
     const ticks = paused ? 0 : timestep.add(seconds)
 
     for (let i = 0; i < ticks; i++) {
+      // La commande est lue à chaque pas, même quand elle ne servira pas : une frappe d'Espace
+      // faite pendant l'affichage du résultat est ainsi consommée, et ne pose pas de bombe au
+      // premier pas de la partie suivante.
+      const command = keyboard.readCommand()
+      // Les positions d'avant sont recopiées à chaque pas, elles aussi : pendant l'arrêt sur
+      // image, elles rejoignent les positions actuelles, et le dessin ne bouge plus.
       savePositions()
-      advance(state, [keyboard.readCommand()])
 
-      // Provisoire : quand plus personne n'est en vie, la partie repart d'elle-même après un
-      // court délai, le temps de voir ce qui s'est passé. La fin de partie (étape 4) remplacera
-      // cette relance.
-      if (isAnyoneAlive()) continue
-      ticksWithNobody += 1
-      if (ticksWithNobody >= RESTART_DELAY_TICKS) restart()
+      if (state.result !== null) {
+        // La partie est finie : on compte ce pas au lieu de le jouer. Au bout de 3 secondes,
+        // une partie neuve démarre.
+        resultTicks += 1
+        if (resultTicks >= RESULT_DISPLAY_TICKS) restart()
+        continue
+      }
+
+      advance(state, [command])
     }
 
     // La fraction dit où on en est entre le dernier pas joué et le suivant. En pause, on
@@ -151,7 +148,8 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
       },
       advance(ticks, direction = null, bomb = false) {
         // Cette avance ne relance jamais la partie d'elle-même : une vérification pas à pas ne
-        // change pas de partie sans qu'on le demande.
+        // change pas de partie sans qu'on le demande. Une fois le résultat tombé, elle n'a plus
+        // d'effet.
         for (let i = 0; i < ticks; i++) advance(state, [{ direction, bomb: bomb && i === 0 }])
         // La position d'avant rejoint la position actuelle : la prochaine image montre
         // exactement l'état, sans glissement entre deux positions.

@@ -260,7 +260,9 @@ describe("l'élimination dans une partie", () => {
   })
 
   it("les bombes d'un joueur éliminé explosent quand même", () => {
-    const state = createMatch({ width: 7, height: 7, slots: [1], ...noBlocks })
+    // À trois : la partie continue après cette élimination. Seul, elle serait conclue, donc
+    // figée, avant l'explosion.
+    const state = createMatch({ width: 7, height: 7, slots: [1, 2, 3], ...noBlocks })
     play(state, 1, null, true)
     firstPlayer(state).alive = false
     play(state, 150)

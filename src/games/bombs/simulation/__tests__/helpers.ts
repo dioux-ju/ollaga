@@ -1,6 +1,6 @@
 // Aides partagées par les tests de la simulation : un terrain d'essai, de quoi y poser une
 // bombe, un bloc ou un bonus, retrouver le joueur, jouer quelques pas.
-import { BLOCK, type Tile } from '../arena'
+import { BLOCK, type Slot, type Tile } from '../arena'
 import { type Bomb } from '../bombs'
 import { advance, createMatch, type MatchState, type Player } from '../match'
 import { type Direction } from '../movement'
@@ -44,6 +44,13 @@ export function hideUnderBlock(state: MatchState, x: number, y: number, kind: Po
 export function firstPlayer(state: MatchState): Player {
   const player = state.players[0]
   if (!player) throw new Error('pas de joueur')
+  return player
+}
+
+/** Le joueur de cette place. */
+export function playerOf(state: MatchState, slot: Slot): Player {
+  const player = state.players.find((candidate) => candidate.slot === slot)
+  if (!player) throw new Error(`pas de joueur à la place ${slot}`)
   return player
 }
 
