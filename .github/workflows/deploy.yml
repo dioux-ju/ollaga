@@ -1,5 +1,17 @@
 # Construit le site et le publie sur GitHub Pages à chaque envoi sur main.
 #
+# Deux travaux qui se suivent : « build » vérifie, construit et dépose le site ; « deploy » le
+# publie. Ils sont séparés exprès. Quand tout tenait dans un seul travail, la publication
+# cherchait l'archive du site une seconde après son dépôt et ne la trouvait pas toujours
+# (« No artifacts named "github-pages" were found » : défaut connu de GitHub, signalé dans
+# actions/deploy-pages, ticket 451). Le second travail met quelques secondes à démarrer, ce qui
+# laisse à l'archive le temps de devenir visible. C'est aussi la forme des modèles officiels de
+# GitHub pour les sites construits.
+#
+# Ce n'est pas une garantie tant que GitHub n'a pas corrigé ce défaut. Si « Publier » échoue
+# encore sur ce message : onglet Actions du dépôt, « Re-run failed jobs ». Seul le travail en
+# échec repart, les tests et la construction ne sont pas refaits.
+#
 # Chaque action est désignée par l'identifiant exact de sa version (et non par « v7 ») :
 # une étiquette de version peut être déplacée par son auteur, un identifiant ne change jamais.
 name: Mise en ligne
@@ -22,10 +34,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Premier travail : vérifier, construire, déposer le site construit.
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le code
@@ -48,6 +58,16 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: './dist'
+
+  # Second travail : publier ce que le premier a déposé.
+  # « needs » : il ne démarre que si le premier a réussi.
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Publier
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
