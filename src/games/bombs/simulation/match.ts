@@ -138,7 +138,8 @@ export function createMatch(options: {
  *   absente vaut « rien »
  */
 export function advance(state: MatchState, commands: ReadonlyArray<Command>): void {
-  // 1. Les flammes vieillissent ; celles qui s'éteignent disparaissent.
+  // 1. Les flammes vieillissent ; celles qui s'éteignent disparaissent, et le bonus qui
+  //    attendait dessous apparaît.
   ageFlames(state)
 
   // 2. Les mèches raccourcissent.
@@ -166,7 +167,7 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
   })
 
   // 4. Les bombes dont la mèche est finie explosent, et avec elles toutes celles que leurs
-  //    flammes atteignent (voir blast.ts).
+  //    flammes atteignent (voir blast.ts). Leurs flammes détruisent les bonus au sol.
   explodeBombs(state)
 
   // 5. Les joueurs dont la case brûle sont éliminés. C'est après les déplacements et les

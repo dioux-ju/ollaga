@@ -5,7 +5,11 @@
 // On aurait pu tirer au sort au moment où un bloc casse. On ne le fait pas : le résultat
 // dépendrait alors de l'ordre des explosions, et le hasard devrait continuer de servir en
 // cours de partie. Ici, la graine fixe tout d'avance : même graine, mêmes cachettes.
+//
+// Un bonus vit dans l'une de deux listes de la partie : `hiddenPowerUps` tant qu'on ne le voit
+// pas, `powerUps` une fois au sol. Le faire apparaître, c'est le passer de l'une à l'autre.
 import { BLOCK, tileAt, type Arena } from './arena'
+import type { MatchState } from './match'
 import { randomInt, type Random } from './random'
 import { POWER_UP_DENSITY, POWER_UP_SHARES } from './settings'
 
@@ -83,4 +87,39 @@ export function hidePowerUps(
     hidden.push({ x: picked % arena.width, y: Math.floor(picked / arena.width), kind })
   }
   return hidden
+}
+
+/**
+ * Fait apparaître au sol le bonus caché sous la case (x, y), s'il y en a un.
+ *
+ * Appelée quand la flamme de cette case s'éteint. Une flamme ne brûle jamais sur un bloc
+ * encore debout : un bonus caché à cet endroit est donc forcément celui d'un bloc détruit, et
+ * il n'y a rien d'autre à vérifier. Le bonus n'a pas de minuteur à lui : c'est l'extinction de
+ * la flamme qui date son apparition.
+ */
+export function revealPowerUp(state: MatchState, x: number, y: number): void {
+  const index = indexAt(state.hiddenPowerUps, x, y)
+  if (index === -1) return
+  const [powerUp] = state.hiddenPowerUps.splice(index, 1)
+  if (powerUp) state.powerUps.push(powerUp)
+}
+
+/**
+ * Détruit le bonus au sol de la case (x, y), s'il y en a un.
+ *
+ * Appelée quand une flamme s'allume sur cette case. Seuls les bonus au sol sont concernés : un
+ * bonus encore caché, sous un bloc ou sous les flammes de son bloc, ne risque rien.
+ */
+export function destroyPowerUp(state: MatchState, x: number, y: number): void {
+  const index = indexAt(state.powerUps, x, y)
+  if (index !== -1) state.powerUps.splice(index, 1)
+}
+
+/** La position, dans cette liste, du bonus de la case (x, y) ; -1 s'il n'y en a pas. */
+function indexAt(powerUps: ReadonlyArray<PowerUp>, x: number, y: number): number {
+  for (let i = 0; i < powerUps.length; i++) {
+    const powerUp = powerUps[i]
+    if (powerUp !== undefined && powerUp.x === x && powerUp.y === y) return i
+  }
+  return -1
 }

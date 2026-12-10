@@ -14,22 +14,11 @@
 //      6  . . . . . . 2
 import { describe, expect, it } from 'vitest'
 
-import { type Bomb } from '../bombs'
 import { FLAME_TICKS } from '../settings'
 import { eliminatePlayers, explodeBombs, flameAt } from '../blast'
-import { BLOCK, EMPTY, tileAt, type Tile } from '../arena'
+import { BLOCK, EMPTY, tileAt } from '../arena'
 import { advance, createMatch, describeState, type MatchState } from '../match'
-import { firstPlayer, noBlocks, play } from './helpers'
-
-const arena7 = (): MatchState => createMatch({ width: 7, height: 7, slots: [2], ...noBlocks })
-
-/** Une bombe prête à exploser (mèche à 0), sauf si on lui en donne une autre. */
-const bomb = (x: number, y: number, range = 2, fuse = 0): Bomb => ({ x, y, owner: 2, range, fuse })
-
-/** Change le contenu d'une case. */
-function setTile(state: MatchState, x: number, y: number, tile: Tile): void {
-  state.arena.tiles[y * state.arena.width + x] = tile
-}
+import { arena7, bomb, firstPlayer, noBlocks, play, setTile } from './helpers'
 
 /** La grille dessinée par `describeState`, sans le reste. */
 function grid(state: MatchState): string[] {

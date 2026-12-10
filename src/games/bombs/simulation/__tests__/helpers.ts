@@ -1,12 +1,44 @@
-// Aides partagées par les tests de la simulation : retrouver le joueur, jouer quelques pas.
-import { advance, type MatchState, type Player } from '../match'
+// Aides partagées par les tests de la simulation : un terrain d'essai, de quoi y poser une
+// bombe, un bloc ou un bonus, retrouver le joueur, jouer quelques pas.
+import { BLOCK, type Tile } from '../arena'
+import { type Bomb } from '../bombs'
+import { advance, createMatch, type MatchState, type Player } from '../match'
 import { type Direction } from '../movement'
+import { type PowerUpKind } from '../powerUps'
 
 /**
  * Les options d'une partie sans aucun bloc. La plupart des tests veulent un terrain nu : ils
  * posent eux-mêmes les blocs dont ils ont besoin.
  */
 export const noBlocks = { seed: 1, blockDensity: 0 } as const
+
+/**
+ * Le terrain d'essai des explosions : 7 × 7 cases, sans bloc. Son seul joueur est à la place 2,
+ * dans le coin bas droit, loin de ce qui se passe en haut à gauche. Il est dessiné en tête de
+ * blast.spec.ts.
+ */
+export const arena7 = (): MatchState =>
+  createMatch({ width: 7, height: 7, slots: [2], ...noBlocks })
+
+/** Une bombe prête à exploser (mèche à 0), sauf si on lui en donne une autre. */
+export const bomb = (x: number, y: number, range = 2, fuse = 0): Bomb => ({
+  x,
+  y,
+  owner: 2,
+  range,
+  fuse,
+})
+
+/** Change le contenu d'une case. */
+export function setTile(state: MatchState, x: number, y: number, tile: Tile): void {
+  state.arena.tiles[y * state.arena.width + x] = tile
+}
+
+/** Pose sur la case (x, y) un bloc qui cache ce bonus. */
+export function hideUnderBlock(state: MatchState, x: number, y: number, kind: PowerUpKind): void {
+  setTile(state, x, y, BLOCK)
+  state.hiddenPowerUps.push({ x, y, kind })
+}
 
 /** Le premier joueur de la partie. */
 export function firstPlayer(state: MatchState): Player {

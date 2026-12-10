@@ -7,9 +7,14 @@
 //
 // Une flamme est un objet simple, rangé dans la liste `flames` de la partie. Comme la mèche, sa
 // durée se compte en pas de simulation, pas en secondes.
+//
+// Les flammes règlent aussi le sort des bonus (voir powerUps.ts). Une flamme qui s'allume
+// détruit le bonus posé au sol sur sa case, sans être arrêtée par lui. Une flamme qui s'éteint
+// laisse apparaître le bonus que cachait le bloc détruit à cet endroit.
 import { BLOCK, EMPTY, tileAt } from './arena'
 import type { Bomb } from './bombs'
 import type { MatchState } from './match'
+import { destroyPowerUp, revealPowerUp } from './powerUps'
 import { FLAME_TICKS } from './settings'
 
 /** Une case qui brûle. */
@@ -37,14 +42,20 @@ export function flameAt(flames: ReadonlyArray<Flame>, x: number, y: number): Fla
   return undefined
 }
 
-/** Fait vieillir les flammes d'un pas et retire celles qui s'éteignent. */
+/**
+ * Fait vieillir les flammes d'un pas et retire celles qui s'éteignent. Sous une flamme qui
+ * s'éteint, le bonus que cachait le bloc détruit apparaît au sol.
+ */
 export function ageFlames(state: MatchState): void {
   // On parcourt la liste à l'envers : retirer un élément ne décale pas ceux qui restent à voir.
   for (let i = state.flames.length - 1; i >= 0; i--) {
     const flame = state.flames[i]
     if (flame === undefined) continue
     flame.ticksLeft -= 1
-    if (flame.ticksLeft <= 0) state.flames.splice(i, 1)
+    if (flame.ticksLeft <= 0) {
+      state.flames.splice(i, 1)
+      revealPowerUp(state, flame.x, flame.y)
+    }
   }
 }
 
@@ -133,7 +144,7 @@ export function eliminatePlayers(state: MatchState): void {
 
 /** Fait partir les flammes d'une bombe : sa case, puis un bras dans chaque direction. */
 function blast(state: MatchState, bomb: Bomb, destroyed: Set<number>): void {
-  ignite(state.flames, bomb.x, bomb.y)
+  ignite(state, bomb.x, bomb.y)
 
   for (const [stepX, stepY] of ARMS) {
     for (let distance = 1; distance <= bomb.range; distance++) {
@@ -144,7 +155,7 @@ function blast(state: MatchState, bomb: Bomb, destroyed: Set<number>): void {
       // Un mur ou un pilier arrête le bras avant cette case.
       if (tile !== EMPTY && tile !== BLOCK) break
 
-      ignite(state.flames, x, y)
+      ignite(state, x, y)
 
       // Un bloc brûle, est noté « détruit », et arrête le bras.
       if (tile === BLOCK) {
@@ -155,9 +166,14 @@ function blast(state: MatchState, bomb: Bomb, destroyed: Set<number>): void {
   }
 }
 
-/** Allume la case (x, y). Si elle brûle déjà, sa flamme repart pour une durée entière. */
-function ignite(flames: Flame[], x: number, y: number): void {
-  const flame = flameAt(flames, x, y)
+/**
+ * Allume la case (x, y). Le bonus posé au sol à cet endroit est détruit. Si la case brûle
+ * déjà, sa flamme repart pour une durée entière.
+ */
+function ignite(state: MatchState, x: number, y: number): void {
+  destroyPowerUp(state, x, y)
+
+  const flame = flameAt(state.flames, x, y)
   if (flame) flame.ticksLeft = FLAME_TICKS
-  else flames.push({ x, y, ticksLeft: FLAME_TICKS })
+  else state.flames.push({ x, y, ticksLeft: FLAME_TICKS })
 }
