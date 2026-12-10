@@ -7,6 +7,8 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 import { startLocalGame, type LocalGame } from '@/games/bombs/localGame'
+import MatchHud from '../components/MatchHud.vue'
+import { type MatchSummary } from '../summary'
 import BombsView from '../views/BombsView.vue'
 
 // « spy: true » : le fichier du jeu garde son vrai code, mais les tests peuvent observer
@@ -17,6 +19,22 @@ afterEach(() => {
   // Chaque test repart d'un navigateur et d'une console intacts.
   vi.restoreAllMocks()
 })
+
+/** Un résumé de début de partie, dont un test change ce qui l'intéresse. */
+const summaryWith = (changes: Partial<MatchSummary> = {}): MatchSummary => ({
+  secondsLeft: 180,
+  bombCapacity: 1,
+  range: 2,
+  speed: 3.5,
+  outcome: null,
+  ...changes,
+})
+
+/** Fait comme si le jeu envoyait ce résumé à la vue : il appelle la fonction qu'elle lui a confiée. */
+async function sendSummary(summary: MatchSummary): Promise<void> {
+  vi.mocked(startLocalGame).mock.lastCall?.[1]?.(summary)
+  await nextTick()
+}
 
 describe('BombsView', () => {
   describe('quand la 3D démarre', () => {
@@ -31,7 +49,7 @@ describe('BombsView', () => {
       mockGame()
       const view = mount(BombsView)
 
-      expect(startLocalGame).toHaveBeenCalledWith(view.get('canvas').element)
+      expect(startLocalGame).toHaveBeenCalledWith(view.get('canvas').element, expect.any(Function))
     })
 
     it('arrête le jeu quand on quitte la vue', () => {
@@ -42,6 +60,21 @@ describe('BombsView', () => {
       view.unmount()
 
       expect(stop).toHaveBeenCalledTimes(1)
+    })
+
+    it('affiche le tableau de bord dès que le jeu envoie un résumé', async () => {
+      mockGame()
+      const view = mount(BombsView)
+      expect(view.findComponent(MatchHud).exists()).toBe(false)
+
+      await sendSummary(summaryWith({ secondsLeft: 125, bombCapacity: 2 }))
+
+      expect(view.getComponent(MatchHud).props()).toEqual({
+        secondsLeft: 125,
+        bombCapacity: 2,
+        range: 2,
+        speed: 3.5,
+      })
     })
   })
 

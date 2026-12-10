@@ -7,6 +7,7 @@
 import { createFixedTimestep, startLoop } from './loop'
 import { listenToKeyboard } from './keyboard'
 import { createGameScene } from './rendering/gameScene'
+import type { Slot } from './simulation/arena'
 import type { Direction } from './simulation/movement'
 import { advance, createMatch, describeState } from './simulation/match'
 import {
@@ -16,6 +17,10 @@ import {
   DEFAULT_GRID_SIZE,
   RESULT_DISPLAY_TICKS,
 } from './simulation/settings'
+import { createSummary, refreshSummary, type MatchSummary } from './summary'
+
+/** La place du joueur de cet ordinateur. */
+const LOCAL_SLOT: Slot = 1
 
 /** Ce que le jeu offre à celui qui l'a démarré. */
 export interface LocalGame {
@@ -54,15 +59,22 @@ function randomSeed(): number {
 /**
  * Démarre une partie locale sur la toile donnée.
  * Lève une erreur si la 3D ne peut pas démarrer.
+ *
+ * @param canvas la toile où dessiner
+ * @param onSummary appelée avec un résumé neuf chaque fois que quelque chose y change : c'est
+ *   par là, et seulement par là, que la page apprend ce qui se passe dans la partie
  */
-export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
+export function startLocalGame(
+  canvas: HTMLCanvasElement,
+  onSummary?: (summary: MatchSummary) => void,
+): LocalGame {
   /**
    * Crée une partie neuve. Un seul joueur pour l'instant, à la place 1 : le coin en haut à gauche.
    *
    * @param seed la graine du terrain ; sans elle, on en tire une au hasard
    */
   const createLocalMatch = (seed: number = randomSeed()) =>
-    createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [1], seed })
+    createMatch({ ...GRID_SIZES[DEFAULT_GRID_SIZE], slots: [LOCAL_SLOT], seed })
 
   // La partie en cours. Ce n'est pas une constante : une partie neuve la remplace à la relance.
   let state = createLocalMatch()
@@ -106,6 +118,12 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
     savePositions()
   }
 
+  /**
+   * Le résumé de la partie pour la page : le chrono, les bonus du joueur, l'issue. Un seul
+   * objet, réécrit sur place ; la page n'en reçoit que des copies.
+   */
+  const summary = createSummary()
+
   /** Vrai quand le temps est figé (par le crochet de développement). */
   let paused = false
 
@@ -132,6 +150,11 @@ export function startLocalGame(canvas: HTMLCanvasElement): LocalGame {
 
       advance(state, [command])
     }
+
+    // La page n'est prévenue que si une valeur affichée a changé : une fois par seconde pour le
+    // chrono, et quand le joueur ramasse un bonus. Elle reçoit une copie neuve : Vue repère
+    // qu'un objet a été remplacé, pas qu'il a été réécrit.
+    if (refreshSummary(summary, state, LOCAL_SLOT)) onSummary?.({ ...summary })
 
     // La fraction dit où on en est entre le dernier pas joué et le suivant. En pause, on
     // dessine l'état exact (fraction 1 : le joueur est à sa position actuelle).

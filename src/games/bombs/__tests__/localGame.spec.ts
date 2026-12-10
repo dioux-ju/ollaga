@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startLocalGame, type LocalGame } from '../localGame'
 import { createGameScene, type GameScene } from '../rendering/gameScene'
 import { TICK_DURATION, BASE_SPEED, MATCH_TICKS } from '../simulation/settings'
+import { type MatchSummary } from '../summary'
 
 vi.mock('../rendering/gameScene')
 
@@ -285,5 +286,52 @@ describe('startLocalGame', () => {
     game = startLocalGame(canvas)
     expect(window.__ollaga?.game?.state()).toContain('seed 2147483648') // 0,5 × 2³²
     random.mockRestore()
+  })
+
+  it('prévient Vue quand le résumé change, et seulement à ce moment-là', () => {
+    const onSummary = vi.fn<(summary: MatchSummary) => void>()
+    game = startLocalGame(canvas, onSummary)
+    nextFrame(1000)
+    expect(onSummary).toHaveBeenCalledTimes(1)
+    expect(onSummary).toHaveBeenLastCalledWith({
+      secondsLeft: 180,
+      bombCapacity: 1,
+      range: 2,
+      speed: 3.5,
+      outcome: null,
+    })
+    nextFrame(1016)
+    nextFrame(1033)
+    expect(onSummary).toHaveBeenCalledTimes(1) // rien n'a changé : Vue n'est pas réveillé
+
+    // Comme après un bonus de portée : le test écrit dans le vrai état, que le dessin a reçu.
+    const [state] = draw.mock.lastCall ?? []
+    const player = state?.players[0]
+    if (player) player.range = 3
+    nextFrame(1050)
+    expect(onSummary).toHaveBeenCalledTimes(2)
+    expect(onSummary).toHaveBeenLastCalledWith(expect.objectContaining({ range: 3 }))
+    // Vue reçoit chaque fois un objet neuf, jamais celui que le jeu réécrit sur place.
+    expect(onSummary.mock.calls[1]?.[0]).not.toBe(onSummary.mock.calls[0]?.[0])
+  })
+
+  it("annonce l'issue, puis repart des valeurs de départ à la partie suivante", () => {
+    const onSummary = vi.fn<(summary: MatchSummary) => void>()
+    game = startLocalGame(canvas, onSummary)
+    const hook = window.__ollaga?.game
+    hook?.advance(1, null, true)
+    hook?.advance(150 + 60) // éliminé, puis le résultat
+
+    let time = 1000
+    nextFrame(time)
+    expect(onSummary).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'training' }))
+    for (let i = 0; i < 60; i++) nextFrame((time += 50)) // 180 pas : la relance
+    expect(onSummary).toHaveBeenLastCalledWith({
+      secondsLeft: 180,
+      bombCapacity: 1,
+      range: 2,
+      speed: 3.5,
+      outcome: null,
+    })
   })
 })
