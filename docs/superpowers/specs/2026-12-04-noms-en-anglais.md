@@ -156,6 +156,10 @@ sur la même case, on voit dans l'ordre : le joueur, la bombe, la flamme, le bon
 | marge de sécurité         | `safety margin`     | `BOT_SAFETY_MARGIN`.                                                                  |
 | mémoire de travail        | `workspace`         | Des tableaux réutilisés d'une décision à l'autre ; ce n'est pas de l'état.            |
 | nombre de bots            | `bot count`         | `botCount`.                                                                           |
+| parcours (en largeur)     | `search`            | _Breadth-first search_, le nom consacré : `searchFrom`, `Search`.                     |
+| voisine (une case)        | `neighbor`          | `neighborOf`.                                                                         |
+| fermée (une case)         | `closed`            | Une bombe l'occupe, ou elle brûle : on ne la traverse pas.                            |
+| barrée (une case)         | `blocked`           | Ce qu'un parcours a interdiction de traverser, selon ce qu'il cherche.                |
 
 ### Les mots de l'application
 
