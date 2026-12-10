@@ -1501,7 +1501,33 @@ it("dessine un pion par joueur en vie, même quand leur nombre change d'une part
 ## Reports, pour les plans suivants
 
 - **Étape 5 (bots).** La règle « plus aucun humain en vie → la partie s'arrête après le même délai, les bots encore debout gagnent » : l'état devra dire qui est un bot ; `checkEnding` gagne un second déclencheur ; `MatchResult.winners` est déjà une liste pour cela. `isTraining` devient « un seul participant, sans bot ». Si les bots tirent au hasard en cours de partie, la position du tirage entre dans l'état (report de l'étape 3). Les mannequins de la tâche 8 disparaissent.
+- **Étape 6 (salon), ajouté à l'exécution.** À deux sur la même case au même pas, le bonus va au premier joueur de `state.players`. C'est « la plus petite place » tant que les places sont données dans l'ordre à `createMatch` : le salon devra les donner triées, ou la règle devra être écrite autrement.
 - **Étape 6 (salon).** Le retour au salon remplace la partie neuve automatique après `RESULT_DISPLAY_TICKS`. Le compteur (5.6) lit `state.result` et `isTraining`. L'hôte peut interrompre une partie. Le joueur local n'a plus toujours la place 1 : `refreshSummary` prend déjà la place en paramètre. Le résumé gagnera les joueurs et les compteurs (spec 7.2).
 - **Étape 7 (réseau).** `hiddenPowerUps` est dans l'état : l'envoyer aux invités livrerait les cachettes à un tricheur. Les invités n'ont besoin que de `powerUps` ; l'hôte peut garder le reste pour lui. `endsIn` et `result` voyagent avec l'état ; chaque machine calcule son résumé avec sa propre place.
 - **Étape 10 (donjon).** Les formes des bonus et le texte du tableau de bord sont provisoires ; l'arrêt sur image du résultat pourrait devenir une animation.
 - **Étape 11 (sons).** Ramasser, apparaître, conclure : rien dans la simulation ne dit aujourd'hui « ceci vient de se passer pendant ce pas ». Les sons en auront besoin.
+
+## Bilan de l'exécution (10 décembre 2026)
+
+Les neuf tâches sont faites sur la branche `etape-04-bonus-fin-chrono` : 285 tests, version 0.4.0. Toute la branche a été relue par un relecteur neuf : aucun point critique ni important.
+
+### Écarts au plan, décidés en cours de route
+
+- **Tâches 2, 3 et 8.** Trois fichiers touchés sans être listés : `match.ts` et `instances.ts` (des commentaires), `arena.ts` (la constante `SLOTS`, les quatre places dans l'ordre, dont `localGame.ts` et `gameScene.ts` ont besoin tous les deux).
+- **Tâche 4.** Pas de tri des joueurs par place au ramassage : voir le report de l'étape 6 ci-dessus.
+- **Tâche 6.** `refreshSummary` réécrit ses cinq valeurs dès qu'une diffère, au lieu de n'écrire que celle qui diffère : même comportement, code plus lisible. Le tableau de bord passe sous le lien de retour quand la fenêtre fait moins de 45rem de large, et se resserre sous 30rem.
+- **Tâche 7.** Le voile du résultat est placé sous le tableau de bord et le lien, et porte `role="status"`.
+- **Tâche 8.** `restart` borne le nombre de joueurs de 1 à 4. « Défaite » a été vérifiée à deux joueurs : à quatre, l'élimination du joueur local ne finit pas la partie.
+- **Tâches 6, 7 et 9 : une limite de vérification.** L'onglet du navigateur intégré tournait en arrière-plan, sans images en temps réel. Le chrono, les 3 secondes du résultat et le site construit ont été vérifiés pas à pas (crochet, captures, images défilées à la main), pas à la montre. C'est à l'essai de l'auteur de le confirmer.
+
+### Points mineurs de la relecture, laissés pour plus tard
+
+1. La documentation du crochet (`CLAUDE.md`, `GameHook.restart`) dit « de 2 à 4 » alors que le code accepte de 1 à 4 ; `restart(42, NaN)` dans la console donne une partie sans joueur. Outil de développement seulement.
+2. Les tests de fin « éliminés au même pas » et « le survivant meurt pendant le délai » posent `alive = false` à la main. Aucun ne fait passer une vraie double élimination par `eliminatePlayers` puis `checkEnding` dans le même `advance`. Le code est juste ; un test de plus le garderait juste si l'ordre du pas changeait.
+3. Dès qu'un bonus est au sol, `placePowerUps` renvoie à chaque image les positions de sa sorte à la carte graphique, même si rien n'a bougé. Quelques kilo-octets, le même mécanisme que pour les blocs, les bombes et les flammes. À revoir à la mesure sur une machine modeste, avant l'étape du donjon.
+
+### Questions que le relecteur a laissées ouvertes, et ce qui a été décidé
+
+- **Petites créations d'objets à chaque pas** (fonctions fléchées de `advance` et de `savePositions`, tableau de commandes) : le code reste tel quel. À mesurer avec le point 3.
+- **`powerUpDensity` au-dessus de 1** cache moins de bonus que le nombre calculé : sans effet en jeu, seuls les tests passent cette option.
+- **Une flèche tenue pendant l'affichage du résultat** vaut encore dans la partie suivante : le pion part aussitôt. C'est voulu : seule la frappe d'Espace est consommée.
