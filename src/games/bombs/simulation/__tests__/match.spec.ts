@@ -159,6 +159,26 @@ describe('describeState', () => {
   })
 })
 
+describe('les bonus dans le texte de débogage', () => {
+  it('un bloc qui cache un bonus porte sa lettre en majuscule', () => {
+    const state = createMatch({ width: 13, height: 11, slots: [1], seed: 42 })
+    const grid = describeState(state).split('\n').slice(1, 12).join('')
+    expect(grid.match(/[BRS]/g)).toHaveLength(27)
+    expect(grid.match(/B/g)).toHaveLength(11)
+    expect(grid.match(/\+/g)).toHaveLength(76 - 27)
+  })
+
+  it('un bonus au sol porte sa lettre en minuscule', () => {
+    const state = createMatch({ width: 5, height: 5, slots: [1], ...noBlocks })
+    state.powerUps.push(
+      { x: 2, y: 0, kind: 'bomb' },
+      { x: 3, y: 0, kind: 'range' },
+      { x: 4, y: 0, kind: 'speed' },
+    )
+    expect(describeState(state).split('\n')[1]).toBe('1.brs')
+  })
+})
+
 describe('les blocs dans la partie', () => {
   /** Le nombre de blocs sur le terrain d'une partie. */
   const blocksOf = (state: MatchState): number =>

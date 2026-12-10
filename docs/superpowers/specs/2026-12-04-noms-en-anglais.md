@@ -60,9 +60,9 @@ que le code appelle `match`.
 | de départ (une valeur)  | `starting`        | `STARTING_RANGE`. Ce n'est pas le départ d'une place (`spawn point`).                            |
 | explosion / exploser    | `blast` / `explode` | `blast.ts`, `explodeBombs`.                                                                    |
 | flamme                  | `flame`           |                                                                                                  |
-| pas restants (d'une flamme) | `ticks left`  | `Flame.ticksLeft`.                                                                               |
+| pas restants (d'une flamme, du chrono) | `ticks left` | `Flame.ticksLeft`, `ticksLeft(state)`.                                                     |
 | bloc (cassable)         | `block`           | La case `BLOCK`.                                                                                 |
-| densité (de blocs)      | `density`         | `BLOCK_DENSITY`. Ce n'est pas la densité de pixels (`pixel ratio`).                              |
+| densité (de blocs, de bonus) | `density`    | `BLOCK_DENSITY`, `POWER_UP_DENSITY`. Ce n'est pas la densité de pixels (`pixel ratio`).          |
 | zone de départ          | `spawn zone`      | La case du départ et ses deux voisines : `isInSpawnZone`.                                        |
 | éligible (une case)     | `eligible`        | Une case vide hors zone de départ : un bloc peut y être posé.                                    |
 | en vie                  | `alive`           | `Player.alive`.                                                                                  |
@@ -70,13 +70,41 @@ que le code appelle `match`.
 | hasard, tirage          | `random`          | `random.ts`, `createRandom`, `randomInt`.                                                        |
 | graine (du hasard)      | `seed`            | Le nombre qui détermine tout le tirage.                                                          |
 | chevaucher (une bombe)  | `overlap`         | Être à moins d'une case de son centre : elle ne bloque pas encore.                               |
+| bonus                   | `power-up`        | `powerUps.ts`, `PowerUp`, `MatchState.powerUps`.                                                 |
+| sorte (de bonus)        | `kind`            | `PowerUp.kind`, `PowerUpKind` : `'bomb'`, `'range'`, `'speed'`.                                  |
+| caché / cacher          | `hidden` / `hide` | `MatchState.hiddenPowerUps`, `hidePowerUps`.                                                     |
+| faire apparaître        | `reveal`          | `revealPowerUp`.                                                                                 |
+| détruire                | `destroy`         | `destroyPowerUp` ; déjà `destroyed` pour les blocs.                                              |
+| ramasser                | `pick up`         | `pickUpPowerUp`.                                                                                 |
+| vitesse (d'un joueur)   | `speed`           | `Player.speed`, en cases par seconde.                                                            |
+| gain (par bonus)        | `gain`            | `SPEED_GAIN`.                                                                                    |
+| maximum                 | `max`             | `MAX_BOMB_CAPACITY`, `MAX_RANGE`, `MAX_SPEED`.                                                   |
+| répartition, part       | `share`           | `POWER_UP_SHARES`.                                                                               |
+| durée de la partie (le chrono) | `match duration` | `MATCH_DURATION`, `MATCH_TICKS`.                                                           |
+| secondes restantes      | `seconds left`    | `MatchSummary.secondsLeft`.                                                                      |
+| fin de partie           | `ending`          | `ending.ts`, `checkEnding`.                                                                      |
+| délai avant de conclure | `end delay`       | `END_DELAY`, `END_DELAY_TICKS` ; dans l'état de la partie, `endsIn`.                             |
+| résultat                | `result`          | Qui a gagné : un fait de la partie. `MatchResult`, `MatchState.result`.                          |
+| vainqueur               | `winner`          | `MatchResult.winners`.                                                                           |
+| victoire / défaite      | `win` / `loss`    | Valeurs d'`Outcome`.                                                                             |
+| nul                     | `tie`             | Valeur d'`Outcome`. Pas `draw`, qui veut déjà dire « dessiner ».                                 |
+| entraînement            | `training`        | Une partie à un seul joueur : `isTraining`, valeur d'`Outcome`.                                  |
+| issue (pour le joueur local) | `outcome`    | Ce que le résultat veut dire pour celui qui regarde l'écran : `Outcome`, `MatchSummary.outcome`. |
+| affichage du résultat   | `result display`  | `RESULT_DISPLAY_DURATION`, `RESULT_DISPLAY_TICKS`.                                               |
+| résumé (pour Vue)       | `summary`         | Les quelques valeurs que Vue affiche : `summary.ts`, `MatchSummary`, `refreshSummary`.           |
+| tableau de bord en jeu  | `HUD`             | `MatchHud.vue`, classes CSS `hud`, `hud__clock`, `hud__item`.                                    |
+| joueur local            | `local`           | Le joueur de cet ordinateur : `LOCAL_SLOT`, déjà `localGame.ts`.                                 |
+| nombre de joueurs       | `player count`    | Paramètre du crochet `restart(seed, playerCount)`.                                               |
 
 De « bombe » à « graine » : les mots de l'étape 3 (bombes, explosions, blocs), confirmés dans
-son plan.
+son plan. De « bonus » à « nombre de joueurs » : ceux de l'étape 4 (bonus, fin de partie, chrono),
+confirmés dans le sien.
 
 Dans le texte de débogage (`describeState`), chaque case est un signe : `.` vide, `#` pilier,
-`+` bloc, `o` bombe, `*` flamme, et le chiffre de sa place pour un joueur en vie. Quand plusieurs
-choses sont sur la même case, on voit dans l'ordre : le joueur, la bombe, la flamme, la case.
+`+` bloc, `o` bombe, `*` flamme, et le chiffre de sa place pour un joueur en vie. Un bloc qui
+cache un bonus porte la première lettre de sa sorte en majuscule (`B`, `R`, `S`) à la place du
+`+` ; un bonus au sol, la même lettre en minuscule (`b`, `r`, `s`). Quand plusieurs choses sont
+sur la même case, on voit dans l'ordre : le joueur, la bombe, la flamme, le bonus au sol, la case.
 
 ### Les mots de la technique
 
@@ -451,16 +479,14 @@ suit sa déclaration. Les gabarits Vue et le CSS, peu nombreux, sont repris à l
 ## 10. Les mots à venir (indicatif)
 
 Pour les prochaines étapes. Chacun sera confirmé dans le plan de l'étape concernée. Ceux de
-l'étape 3 (bombe, explosion, flamme, bloc, portée, graine) l'ont été : ils sont passés en
-section 2.
+l'étape 3 (bombe, explosion, flamme, bloc, portée, graine) et de l'étape 4 (bonus, victoire,
+défaite) l'ont été : ils sont passés en section 2.
 
 | Français                | Anglais             |
 | ----------------------- | ------------------- |
-| bonus                   | `power-up`          |
 | salle / salon           | `room` / `lobby`    |
 | hôte / invité           | `host` / `guest`    |
 | réseau                  | `network`           |
 | ambiance                | `theme`             |
 | donjon                  | `dungeon`           |
 | jeton                   | `token`             |
-| victoire / défaite      | `win` / `loss`      |

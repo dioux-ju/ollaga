@@ -235,10 +235,26 @@ quand le bloc est détruit et se ramassent en marchant dessus.
 | Portée | l'explosion va une case plus loin |
 | Vitesse | on se déplace plus vite |
 
+- **Le tirage** : les bonus sont tirés à la création de la partie, avec la
+  graine, après les blocs. Leur nombre est exact : 35 % des blocs, arrondi
+  (27 sur la grille classique). Leur répartition aussi : 40 % de bombes et
+  40 % de portées, arrondis, la vitesse reçoit le reste (11, 11 et 5 sur la
+  grille classique). **[Claude]**
 - Une flamme détruit un bonus resté au sol (sans être arrêtée par lui).
   **[Claude]**
 - Un bonus révélé par une explosion n'est pas détruit par cette même
   explosion : il apparaît quand les flammes s'éteignent. **[Claude]**
+  Précisément : quand la flamme de la case du bloc détruit s'éteint. Si une
+  autre explosion rallume la case entre-temps, le bonus attend ; elle ne le
+  détruit pas, puisqu'il n'est pas encore au sol. **[Claude]**
+- **Ramasser** : dès que le centre du joueur est sur la case du bonus (la
+  même « case du joueur » que pour les flammes), même à l'arrêt. À deux sur
+  la case au même instant, le bonus va au joueur de la plus petite place.
+  **[Claude]**
+- **Au maximum** (voir 5.7), le bonus est ramassé quand même et disparaît
+  sans effet. **[Claude]**
+- **La vitesse** est une valeur par joueur, en cases par seconde (3,5, puis
+  4, 4,5… jusqu'à 6), pas un « niveau ». **[Claude]**
 - Les bonus d'un joueur éliminé disparaissent avec lui. **[Claude]**
 
 ### 5.5 La fin d'une partie
@@ -249,6 +265,13 @@ quand le bloc est détruit et se ramassent en marchant dessus.
   s'il n'en reste aucun, c'est un **nul**. Ce délai évite de déclarer vainqueur
   quelqu'un qui meurt un dixième de seconde plus tard dans la même réaction en
   chaîne. **[Claude]**
+- Ce délai ne repart jamais : il court depuis l'instant où il ne reste qu'un
+  joueur ou aucun. Si le chrono arrive à zéro pendant le délai, c'est un nul ;
+  si les deux tombent au même instant, le survivant gagne. **[Claude]**
+- **Une fois le résultat tombé, la partie est figée** : plus rien ne bouge,
+  bombes et flammes restent en l'état. Le vainqueur ne peut plus mourir ; les
+  bombes d'un joueur éliminé (5.3) n'explosent donc que tant que la partie
+  dure. **[Claude]**
 - **Quand plus aucun humain n'est en vie, la partie s'arrête** (après le même
   délai), même s'il reste plusieurs bots : personne ne veut regarder des bots
   jouer entre eux. Les bots encore debout sont alors déclarés vainqueurs.
@@ -256,7 +279,12 @@ quand le bloc est détruit et se ramassent en marchant dessus.
 - **Un chrono** : à zéro, la partie s'arrête sur un nul. **[Claude]** (Le
   terrain qui rétrécit, plus intéressant, viendra plus tard.)
 - **Seul, sans bot** : c'est un entraînement. Il n'y a pas de vainqueur et rien
-  n'est compté. **[Claude]**
+  n'est compté. **[Claude]** Il s'arrête comme une partie : quand son joueur
+  est éliminé, après le même délai, ou quand le chrono arrive à zéro.
+  **[Claude]**
+- **Après le résultat** : il reste affiché 3 secondes (5.7), puis c'est le
+  retour au salon. Tant que le salon n'existe pas (avant l'étape 6), une
+  partie neuve démarre à la place, sur un nouveau terrain. **[Claude]**
 - L'hôte peut interrompre une partie et ramener tout le monde au salon ; rien
   n'est alors compté. **[Claude]**
 
@@ -681,6 +709,14 @@ Tout ce qui suit a été rempli par Claude, pas décidé par l'auteur.
    est fixée à la pose ; une flamme traverse une bombe ; un bloc détruit
    disparaît tout de suite et arrête toutes les explosions du même instant
    (5.3) ; une pression d'Espace, une bombe (6.5).
+9 quinquies. Les précisions de l'étape 4, acceptées avec son plan le 9 décembre
+   2026 et à juger à l'essai : des bonus tirés à la création, après les blocs,
+   en nombre et en répartition exacts ; un bonus qui attend que sa case
+   s'éteigne ; ramasser par la case du centre, même au maximum, la plus petite
+   place d'abord ; la vitesse en cases par seconde (5.4) ; un délai qui ne
+   repart pas, et le chrono qui l'emporte sauf au même instant ; une partie
+   figée une fois le résultat tombé ; un entraînement qui s'arrête comme une
+   partie ; une partie neuve après le résultat, en attendant le salon (5.5).
 
 **Salle**
 

@@ -19,6 +19,7 @@ import {
 import { createRandom } from './random'
 import { bombAt, burnFuses, placeBomb, type Bomb } from './bombs'
 import { ageFlames, eliminatePlayers, explodeBombs, flameAt, type Flame } from './blast'
+import { hidePowerUps, powerUpAt, type PowerUp, type PowerUpKind } from './powerUps'
 
 /** Un joueur dans la partie. */
 export interface Player {
@@ -61,14 +62,21 @@ export interface MatchState {
   bombs: Bomb[]
   /** Les cases qui brûlent : une flamme par case, au plus. */
   flames: Flame[]
+  /**
+   * Les bonus qu'on ne voit pas encore : sous un bloc, ou sous les flammes du bloc qui vient
+   * d'être détruit.
+   */
+  hiddenPowerUps: PowerUp[]
+  /** Les bonus au sol, qu'on ramasse en marchant dessus. */
+  powerUps: PowerUp[]
 }
 
 /** Distance que parcourt un joueur en un pas, en cases. */
 const DISTANCE_PER_TICK = BASE_SPEED * TICK_DURATION
 
 /**
- * Crée une partie prête à démarrer : le terrain avec ses blocs, et chaque joueur sur le départ
- * de sa place.
+ * Crée une partie prête à démarrer : le terrain avec ses blocs, les bonus cachés dessous, et
+ * chaque joueur sur le départ de sa place.
  *
  * Tout le hasard de la partie vient de la graine : les mêmes options donnent exactement la même
  * partie. Celui qui appelle choisit la graine ; la simulation, elle, ne tire jamais rien au sort
@@ -80,13 +88,19 @@ export function createMatch(options: {
   height: number
   /** Les places occupées, une par joueur. */
   slots: Slot[]
-  /** La graine du tirage des blocs. */
+  /** La graine du tirage : les blocs, puis les bonus. */
   seed: number
   /** Part des cases éligibles qui reçoivent un bloc ; par défaut, `BLOCK_DENSITY`. */
   blockDensity?: number
+  /** Part des blocs qui cachent un bonus ; par défaut, `POWER_UP_DENSITY`. */
+  powerUpDensity?: number
 }): MatchState {
   const arena = createArena(options.width, options.height)
-  addBlocks(arena, createRandom(options.seed), options.blockDensity)
+  // Un seul tirage pour toute la création, dans un ordre fixe : les blocs d'abord, les bonus
+  // ensuite. Les bonus ne changent donc rien au terrain d'une graine.
+  const random = createRandom(options.seed)
+  addBlocks(arena, random, options.blockDensity)
+  const hiddenPowerUps = hidePowerUps(arena, random, options.powerUpDensity)
   const players = options.slots.map((slot): Player => {
     const spawn = spawnPoint(arena, slot)
     return {
@@ -99,7 +113,16 @@ export function createMatch(options: {
       alive: true,
     }
   })
-  return { tick: 0, seed: options.seed, arena, players, bombs: [], flames: [] }
+  return {
+    tick: 0,
+    seed: options.seed,
+    arena,
+    players,
+    bombs: [],
+    flames: [],
+    hiddenPowerUps,
+    powerUps: [],
+  }
 }
 
 /**
@@ -159,8 +182,10 @@ export function advance(state: MatchState, commands: ReadonlyArray<Command>): vo
  *
  * Première ligne : le numéro du pas et la graine. Puis la grille, une ligne par rangée : `.` pour une case
  * libre, `#` pour un pilier, `+` pour un bloc, `o` pour une bombe, `*` pour une flamme, le numéro
- * de sa place là où se tient un joueur en vie. Quand plusieurs choses sont sur la même case, on
- * en voit une seule, dans cet ordre : le joueur, la bombe, la flamme, la case. Puis une ligne par
+ * de sa place là où se tient un joueur en vie. Un bloc qui cache un bonus porte la première
+ * lettre de sa sorte en majuscule (`B`, `R`, `S`) à la place du `+` ; un bonus au sol, la même
+ * lettre en minuscule. Quand plusieurs choses sont sur la même case, on en voit une seule, dans
+ * cet ordre : le joueur, la bombe, la flamme, le bonus au sol, la case. Puis une ligne par
  * joueur, éliminé ou non, avec sa position exacte, et une ligne par bombe (le chiffre est la
  * place du poseur).
  */
@@ -175,7 +200,7 @@ export function describeState(state: MatchState): string {
       if (player) row += player.slot
       else if (bombAt(bombs, x, y)) row += 'o'
       else if (flameAt(flames, x, y)) row += '*'
-      else row += tileSymbol(tileAt(arena, x, y))
+      else row += groundSymbol(state, x, y)
     }
     lines.push(row)
   }
@@ -191,6 +216,24 @@ export function describeState(state: MatchState): string {
   }
 
   return lines.join('\n')
+}
+
+/** La lettre de chaque sorte de bonus dans le texte de débogage. */
+const POWER_UP_LETTERS: Record<PowerUpKind, string> = { bomb: 'b', range: 'r', speed: 's' }
+
+/**
+ * Le caractère d'une case où il n'y a ni joueur, ni bombe, ni flamme : son bonus s'il y en a
+ * un, sinon la case elle-même.
+ */
+function groundSymbol(state: MatchState, x: number, y: number): string {
+  const onGround = powerUpAt(state.powerUps, x, y)
+  if (onGround) return POWER_UP_LETTERS[onGround.kind]
+
+  const tile = tileAt(state.arena, x, y)
+  const hidden = tile === BLOCK ? powerUpAt(state.hiddenPowerUps, x, y) : undefined
+  if (hidden) return POWER_UP_LETTERS[hidden.kind].toUpperCase()
+
+  return tileSymbol(tile)
 }
 
 /** Le caractère qui représente une case dans le texte de débogage. */

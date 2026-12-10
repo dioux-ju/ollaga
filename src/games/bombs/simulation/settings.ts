@@ -49,6 +49,12 @@ export const FLAME_TICKS = Math.round(FLAME_DURATION * TICKS_PER_SECOND)
  */
 export const BLOCK_DENSITY = 0.75
 
+/** Part des blocs qui cachent un bonus. 0,35 : un peu plus d'un bloc sur trois. */
+export const POWER_UP_DENSITY = 0.35
+
+/** La répartition des bonus cachés. La vitesse reçoit ce qui reste après les deux autres. */
+export const POWER_UP_SHARES = { bomb: 0.4, range: 0.4, speed: 0.2 }
+
 /** Les tailles de grille proposées, en cases jouables. Toujours impaires : voir arena.ts. */
 export const GRID_SIZES = {
   small: { width: 11, height: 9 },
